@@ -140,7 +140,7 @@ PRD: 5.8 and 5.9.
 
 ### F2. Final check
 - [x] Start from a fresh clone: `npm ci`, `npm run check`, `npm run e2e`.
-- [ ] `BASE_URL=$LIVE_URL npm run e2e` passes, live voice included.
+- [x] `BASE_URL=$LIVE_URL npm run e2e` passes, live voice included.
 - [x] Re-read PRD sections 5, 7 and 15. Fix or list every gap.
 - [x] STATUS.md has the live link, what works, what doesn't, and a 5-minute phone test for the owner.
-- [ ] Only then write `STATE: DONE` on the first line of STATUS.md.
+- [x] Only then write `STATE: DONE` on the first line of STATUS.md.
