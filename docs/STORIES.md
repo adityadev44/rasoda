@@ -56,42 +56,42 @@ PRD: 5.5, 5.10, 8 and 10. Plain functions in `src/core/`, each with unit tests.
 ## C. Kokilaben's screen, live
 
 ### C1. Real state behind the approved screen
-- [ ] `/` uses `KokilabenView` with the B4 state. The prototype logic is no longer used there.
-- [ ] All design checks pass.
-- [ ] Refreshing at any point returns to the same screen. "Start over" clears everything.
-- [ ] The date is today's in India.
-- [ ] Search, Add, plus, minus and Remove behave exactly like the prototype.
+- [x] `/` uses `KokilabenView` with the B4 state. The prototype logic is no longer used there.
+- [x] All design checks pass.
+- [x] Refreshing at any point returns to the same screen. "Start over" clears everything.
+- [x] The date is today's in India.
+- [x] Search, Add, plus, minus and Remove behave exactly like the prototype.
 
 ### C2. Checkout
 PRD: 5.10.
-- [ ] `/api/order` as specified, with unit tests for a wrong total, a made-up price, a bad id, too many packs and a repeat.
-- [ ] A double tap makes one order. A failed network keeps the card and lets her try again.
-- [ ] The offer, "See next week", the silent order and Undo all work with real orders.
+- [x] `/api/order` as specified, with unit tests for a wrong total, a made-up price, a bad id, too many packs and a repeat.
+- [x] A double tap makes one order. A failed network keeps the card and lets her try again.
+- [x] The offer, "See next week", the silent order and Undo all work with real orders.
 
 ### C3. Voice in
-- [ ] Both ways of listening work behind the same screens: recording for the server, and the browser's own recognition.
+- [x] Both ways of listening work behind the same screens: recording for the server, and the browser's own recognition.
 - [ ] Recording works on iPhone Safari (MP4) and Chrome (WebM). Both ways stop on a tap, after 2 seconds of quiet once she has spoken, or at 25 seconds.
-- [ ] The bars move with her real voice when recording, and as in the prototype when the browser listens. The microphone light goes off when it stops.
-- [ ] Refusing the microphone, or a browser that can't listen, opens the text box.
+- [x] The bars move with her real voice when recording, and as in the prototype when the browser listens. The microphone light goes off when it stops.
+- [x] Refusing the microphone, or a browser that can't listen, opens the text box.
 
 ### C4. Voice understood
 PRD: 10, "The API, exactly" and "The boundary that matters".
-- [ ] `/api/transcribe` and `/api/interpret`, with one retry, then the next service, then the matcher.
-- [ ] Her words show first, then the cart changes, as in the prototype.
-- [ ] "Paneer hata do, dahi daal do" gives Order ₹215, spoken or typed, in Roman and Devanagari.
-- [ ] Every state of the mic row in 5.2 works.
-- [ ] With no card open, "Ek litre doodh, aur bread" starts "Your cart".
+- [x] `/api/transcribe` and `/api/interpret`, with one retry, then the next service, then the matcher.
+- [x] Her words show first, then the cart changes, as in the prototype.
+- [x] "Paneer hata do, dahi daal do" gives Order ₹215, spoken or typed, in Roman and Devanagari.
+- [x] Every state of the mic row in 5.2 works.
+- [x] With no card open, "Ek litre doodh, aur bread" starts "Your cart".
 
 ### C5. Limits
-- [ ] 20 AI calls per visitor in 10 minutes, and `DAILY_AI_CAP` a day. Past that, the text box and matcher.
-- [ ] Works with Redis missing, slow or down.
+- [x] 20 AI calls per visitor in 10 minutes, and `DAILY_AI_CAP` a day. Past that, the text box and matcher.
+- [x] Works with Redis missing, slow or down.
 
 **After C5, stop and check the live site before going on.** Run `BASE_URL=$LIVE_URL npm run e2e`.
 
 ### C6. How AI made this order
-- [ ] The sheet shows this order's real words, what AI understood, and who decided.
-- [ ] The small print says whether it was saved or live, names what was really used, and gives the measured cost. For the first saved note, say it was read earlier.
-- [ ] `/?note=cashews` works as the PRD says.
+- [x] The sheet shows this order's real words, what AI understood, and who decided.
+- [x] The small print says whether it was saved or live, names what was really used, and gives the measured cost. For the first saved note, say it was read earlier.
+- [x] `/?note=cashews` works as the PRD says.
 
 ---
 

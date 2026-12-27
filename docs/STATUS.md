@@ -1,5 +1,5 @@
 STATE: BUILDING
-NEXT: C1
+NEXT: live check after C5, then D1
 
 *Any agent should be able to carry on from this file alone. Keep it short and true.*
 
@@ -33,6 +33,7 @@ None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- C1 to C6, Claude Code: Kokilaben's screen is live: saving, checkout, both ways of listening, voice changes, limits, the "How AI" sheet. Checked: 133 unit tests, 9 design checks, 16 new flow checks in `e2e/flows.spec.ts` with a stand-in recogniser, limits against the real Redis. Not checked: a real voice, and MP4 recording on an iPhone (needs a speech key and a phone). Odd: some computers never answer when sound is resumed, so recording doesn't wait for it.
 - B4, Claude Code: one state for Kokilaben's whole screen (`src/core/home.ts`), with saving. Order ids now take one Redis trip. Checked: every row of PRD 5.5 and what Rashi is told, 130 unit tests, build.
 - A1 to B3, Claude Code: provider choice and calls, server routes, one `say()`, cart, trust and matcher rules. Checked: 103 unit tests, build, every route by hand with and without Redis. Not checked: any paid AI call, because there is no key. Odd: Redis takes 1.5 s to connect the first time, so its time limit is 4 s.
 - A0, Claude Code: GitHub, Vercel and Railway Redis connected. Checked: `npm run check`, 9 design checks locally and on the live site, Redis ping. Odd: Vercel's preset had to be set to Next.js, and Redis needed a TCP proxy for a public address.
