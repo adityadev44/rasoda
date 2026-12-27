@@ -15,9 +15,12 @@ type Ears = {
   working?: () => void;
   done: (heard: Heard) => void;
   trouble: (why: Trouble) => void;
+  /** Skip the server, because it was busy a moment ago. */
+  browser?: boolean;
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+const hasOwn = () => !!((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
 export function listen(on: Ears): Ear {
   let over = false, stopAsked = false, inner: Ear | undefined;
   const once = <A extends unknown[]>(f?: (...a: A) => void) => (...a: A) => { if (!over) { over = true; f?.(...a); } };
@@ -26,7 +29,7 @@ export function listen(on: Ears): Ear {
   const safe: Inner = { level: (n) => { if (!over) on.level?.(n); }, working: () => { if (!over) on.working?.(); }, done: (h) => end(h, "missed"), trouble: (w) => end(null, w), over: () => over };
   getVoice().then(({ hear }) => {
     if (over) return;
-    inner = hear === "server" ? record(safe) : recognise(safe);
+    inner = hear === "server" && !(on.browser && hasOwn()) ? record(safe) : recognise(safe);
     if (stopAsked) inner.stop();
   });
   return {
@@ -34,7 +37,7 @@ export function listen(on: Ears): Ear {
     cancel: () => { over = true; inner?.cancel(); },
   };
 }
-type Inner = Required<Ears> & { over: () => boolean };
+type Inner = Required<Omit<Ears, "browser">> & { over: () => boolean };
 
 function recognise(on: Inner): Ear {
   const w = window as any, Recogniser = w.SpeechRecognition ?? w.webkitSpeechRecognition;

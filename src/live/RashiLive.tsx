@@ -45,6 +45,8 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
   const [zoom, setZoom] = useState(1);
   const code = useRef("");
   const ear = useRef<Ear | null>(null), turn = useRef(0), note = useRef<Blob | undefined>(undefined);
+  /** She has no text box, so when the server can't hear her the phone's own listening takes the next try. */
+  const own = useRef(false);
   const s = ref.current;
 
   const go = (ev: CookEvent) => {
@@ -140,6 +142,7 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
     go({ type: "talk" });
     const mine = turn.current, still = () => mine === turn.current;
     ear.current = listen({
+      browser: own.current,
       level: setLevel,
       working: () => { if (still()) go({ type: "working" }); },
       done: async (h) => {
@@ -151,7 +154,7 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
         go({ type: "heard", said: { text: h.text, changes: got.changes, source: got.how, model: got.model, heardBy: h.heardBy, costPaise: got.costPaise + h.costPaise } });
         speak();
       },
-      trouble: (why) => { if (still()) { go({ type: why === "refused" ? "blocked" : "missed" }); speak(); } },
+      trouble: (why) => { if (still()) { own.current = why === "busy" && !own.current; go({ type: why === "refused" ? "blocked" : "missed" }); speak(); } },
     });
   };
 

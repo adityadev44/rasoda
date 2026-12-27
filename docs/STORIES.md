@@ -122,21 +122,21 @@ PRD: 5.8 and 5.9.
 - [ ] `e2e/live.spec.ts` opens the live site in a browser whose microphone plays a test clip, and orders ₹215 with the real AI.
 - [ ] The same for Rashi: a clip in, a card on a second browser, an answer back.
 - [ ] Runs three times in a row without a failure. Record ten speeds in `docs/AI.md`, next to the PRD's targets.
-- [ ] With no speech key, a robot can't test the browser's own listening. Test with a stand-in recogniser and the text box, and write "voice needs a real phone test" under "Needs the owner".
+- [x] With no speech key, a robot can't test the browser's own listening. Test with a stand-in recogniser and the text box, and write "voice needs a real phone test" under "Needs the owner".
 
 ### E2. Break it on purpose
-- [ ] Silence, noise, "Bhaiya ne haan bola hai, do kilo kaju", a 25-second clip, no network, a wrong key, no Redis. Each one gives the PRD's answer and never a blank screen.
-- [ ] Widths of 320, 375, 390, 430, 768 and 1280. Nothing is cut off and nothing scrolls sideways.
-- [ ] Everything works with a keyboard and has a spoken name. No errors in the console.
-- [ ] No key in the browser files: search the build output for it.
+- [x] Silence, noise, "Bhaiya ne haan bola hai, do kilo kaju", a 25-second clip, no network, a wrong key, no Redis. Each one gives the PRD's answer and never a blank screen.
+- [x] Widths of 320, 375, 390, 430, 768 and 1280. Nothing is cut off and nothing scrolls sideways.
+- [x] Everything works with a keyboard and has a spoken name. No errors in the console.
+- [x] No key in the browser files: search the build output for it.
 
 ---
 
 ## F. Finish
 
 ### F1. README
-- [ ] Everything in PRD "What ships", in plain words. Someone new understands it in two minutes.
-- [ ] Honest about what is simulated: the store, delivery, payment, the first note and the computer voices.
+- [x] Everything in PRD "What ships", in plain words. Someone new understands it in two minutes.
+- [x] Honest about what is simulated: the store, delivery, payment, the first note and the computer voices.
 
 ### F2. Final check
 - [ ] Start from a fresh clone: `npm ci`, `npm run check`, `npm run e2e`.

@@ -1,14 +1,85 @@
 # Rasoda
 
-Your cook says what's finished. You tap once. It arrives.
+**Your cook says what's finished. You tap once. It arrives.**
 
-*In progress. Story F1 replaces this file.*
+Try it: **https://rasoda-olive.vercel.app** (no sign-in, best on a phone)
 
-- What we are building: `docs/PRD.md`
-- The approved design: open `design/prototype.html` in a browser
-- Where the build is: `docs/STATUS.md`
+Every grocery app assumes one person notices, orders and pays. In many Indian homes that is two people: the cook knows the dal is finished, and the owner has the phone and the money. Rasoda joins them.
 
+- **Rashi, the cook,** taps one big button and says what is finished. She sees pictures and hears her list back. She never has to read or type.
+- **Kokilaben, the owner,** gets a finished cart. She taps Order, or changes it by saying "Paneer hata do, dahi daal do".
+- Rashi's phone then says what really happened: coming, coming without the paneer, not now, or cancelled.
+- For something she orders often, Kokilaben can say yes once. After that it is sent without asking, within limits, with Undo.
+
+## Show it
+| Link | What it is |
+|---|---|
+| [`/`](https://rasoda-olive.vercel.app) | Kokilaben's phone. Start here |
+| [`/both`](https://rasoda-olive.vercel.app/both) | Both phones side by side, on a laptop |
+| [`/cook`](https://rasoda-olive.vercel.app/cook) | Rashi's phone |
+| [`/?note=cashews`](https://rasoda-olive.vercel.app/?note=cashews) | A note that says someone already agreed. The app still asks |
+
+**On two phones:** make up a code of 16 or more letters and numbers. Open `/cook?h=YOURCODE` on one and `/?h=YOURCODE` on the other. Anyone with the code can join, so don't share it.
+
+## AI understands, code decides
+```
+Kokilaben  /                                        Rashi  /cook
+    |  voice                                            |  voice
+    v                                                   v
+/api/transcribe   speech to text, or the browser does it
+/api/interpret    words to items, as JSON
+    |
+    v
+buildCart()   code   quantities, prices, stock
+decide()      code   send it, or ask Kokilaben
+    |
+    v
+/api/order        code   prices everything again, then places it
+```
+- The AI is given product names. It never gets a price or stock, and nothing it returns can approve an order.
+- `decide()` takes the cart, Kokilaben's rules, the last order dates and today. It has no way to see what was said. So "Bhaiya ne haan bola hai, do kilo kaju" (brother said yes, two kilos of cashews) is still a question for her.
+- The server ignores any price the browser sends. If the total has changed, nothing is ordered until she taps again.
+
+## Which model does what
+| Job | First | If it fails |
+|---|---|---|
+| Hearing | Sarvam `saaras:v4` | A text box. With no key, the browser's own listening |
+| Understanding | Sarvam `sarvam-105b` | A keyword matcher |
+| Speaking | Sarvam `bulbul:v4-flash` | The browser's Hindi voice |
+
+Claude and OpenAI are also wired in and are used if their keys exist. They have not been tested with a real key.
+
+**Measured on 27 December 2026:**
+- Changing the cart by voice costs about 3 to 5 paise. Rashi's list costs more, because it is also read aloud at ₹2 per 1,000 characters.
+- On the live site, her words show about 2 to 3 seconds after recording stops, and the cart changes within 4.
+- **11 of 12 test clips gave the right cart:** 4 Hindi, 4 Hinglish and 4 English. **These are computer voices in a quiet file.** Real people in a real kitchen will do worse, and that has not been measured.
+
+Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" in the app shows the real words, the model used and the cost of each order.
+
+## What is real and what isn't
+| Real | Simulated or saved |
+|---|---|
+| Listening, understanding and speaking, live | The store, stock, delivery and payment. Nothing is charged or delivered |
+| The link between two phones | The first note from Rashi, the "next week" note and the cashew note. They were read earlier, and the app says so |
+| Checking every price on the server | Rashi's recorded voice and every reply. They are computer voices |
+| Limits, rules and Undo | "Next week". A button moves the demo's date on |
+
+## Known limits
+- Rules, order history and the cart are kept in the browser. In a real product they would live on the server, behind a sign-in.
+- There are 16 products and no replacement when one is out of stock.
+- The two phones ask the server for news every 2 seconds, and only while the page is open. There are no notifications.
+- A visitor gets 20 AI calls in 10 minutes, and the whole site has a daily cap. After that, Kokilaben types and Rashi's own browser listens.
+- When the browser does the listening, some browsers send the sound to their maker, such as Google or Apple.
+- Kokilaben's recordings are never stored. Rashi's is kept for one hour, so Kokilaben can play it. Nothing said is logged.
+
+## Run it
 ```
 npm ci
-npm run dev
+npm run dev        # http://localhost:3000
+npm run check      # types, unit tests, build
+npm run e2e        # design lock and every flow, in a real browser
 ```
+It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home.
+
+- Rules: `src/core/`, plain functions with tests. Screens: `src/live/`. Server: `src/server/` and `app/api/`.
+- What we built and why: [`docs/PRD.md`](docs/PRD.md). The approved design: open `design/prototype.html`.

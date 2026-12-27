@@ -29,7 +29,8 @@ export function cookNext(s: Cook, ev: CookEvent): Cook {
   switch (ev.type) {
     case "talk": return { ...s, step: "listening", said: null };
     case "working": return { ...s, step: "working" };
-    case "missed": case "blocked": return s.held ? answer({ ...s, held: null }, s.held, 0) : { ...s, step: ev.type, said: null };
+    // An answer that came while she talked waits until she has seen that she wasn't heard.
+    case "missed": case "blocked": return { ...s, step: ev.type, said: null, left: 2 };
     case "heard": {
       const lines = applyChanges([], ev.said.changes, "cook", (p) => p in USUALS).lines;
       if (!lines.length) return cookNext(s, { type: "missed" });
@@ -39,12 +40,14 @@ export function cookNext(s: Cook, ev: CookEvent): Cook {
     case "sent": return s.step === "check" ? { ...s, step: "sent", sentAt: ev.now, said: null, held: null } : s;
     // She is never interrupted while she talks or checks. If she sends a new list, that is the news.
     case "reply": return busy(s) ? { ...s, held: ev.reply } : answer(s, ev.reply, ev.now);
-    case "clock": return s.step === "sent" && ev.now - s.sentAt >= UNSEEN ? { ...s, step: "unseen" } : s;
+    case "clock":
+      if (s.held && !busy(s)) return s.left > 0 ? { ...s, left: s.left - 1 } : answer(s, s.held, ev.now);
+      return s.step === "sent" && ev.now - s.sentAt >= UNSEEN ? { ...s, step: "unseen" } : s;
   }
 }
 
 function answer(s: Cook, r: ToCook, now: number): Cook {
-  if (r.type === "restart") return cookSent(now || s.sentAt);
+  if (r.type === "restart") return cookSent(now);
   return { ...s, step: r.type, ids: r.ids.length ? r.ids : s.ids, gone: r.gone, sentAt: r.type === "sent" ? now : s.sentAt, said: null, held: null };
 }
 

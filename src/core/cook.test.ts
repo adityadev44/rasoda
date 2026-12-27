@@ -37,7 +37,8 @@ it("says Kokilaben hasn't looked, after 5 minutes, and still takes her answer", 
 it("is not interrupted while she talks", () => {
   const s = run(cookSent(0), { type: "talk" }, reply("coming", [["dal", 1]]));
   expect(s.step).toBe("listening");
-  expect(run(s, { type: "missed" }).step).toBe("coming");
+  const missed = run(s, { type: "missed" }), clock: CookEvent = { type: "clock", now: 1 };
+  expect([missed.step, run(missed, clock).step, run(missed, clock, clock, clock).step]).toEqual(["missed", "missed", "coming"]);
   expect(run(s, heard("aloo khatam"), { type: "sent", now: 1 }).step).toBe("sent");
 });
 it("saves what was sent, and never a half-spoken list", () => {

@@ -1,5 +1,5 @@
 STATE: BUILDING
-NEXT: E1: a robot uses the live site by voice
+NEXT: E1: three live runs in a row, ten speeds
 
 *Any agent should be able to carry on from this file alone. Keep it short and true.*
 
@@ -12,8 +12,8 @@ NEXT: E1: a robot uses the live site by voice
 ## Speech key added: do this before E1
 `SARVAM_API_KEY` is now in `.env.local` and Vercel Production. `node scripts/check-ai.mjs` passes for all three jobs. Still to do, now that there is a key:
 - [x] A1 and A2: the boxes marked "with a speech key" or "with a text key". Run `node scripts/make-audio.mjs`, and commit `public/audio/` and `e2e/audio/`.
-- [ ] `docs/AI.md`: real speeds and measured cost.
-- [ ] After the next deploy, `/api/voice` on the live site says "server" for both. Then test the live site with real voice (E1).
+- [x] `docs/AI.md`: real speeds and measured cost.
+- [x] After the next deploy, `/api/voice` on the live site says "server" for both. Then test the live site with real voice (E1).
 - Keep paid test calls few: the credit is small.
 
 ## Browser checks pending
@@ -23,7 +23,7 @@ None.
 None.
 
 ## Needs the owner
-None.
+- Voice needs a real phone test, on an iPhone and an Android phone: recording, and Rashi's phone speaking aloud. A robot can't do either.
 
 ## Choices made
 - The build started with no AI key. A `SARVAM_API_KEY` was added at 22:31 on 27 December, so Sarvam now does hearing, understanding and speaking. The browser and the matcher are the fallback.
@@ -45,6 +45,7 @@ None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- E2 and F1, Claude Code: broke it on purpose, and wrote the README. Checked: 139 unit tests, 44 local browser checks, silence and noise with the real AI, a wrong key, no Redis, six widths, keyboard only, keys not in the build. Fixed: a reply held while Rashi talks now waits until she has seen "say it again"; if the server is busy, her phone's own listening takes the next try; an unclear word is no longer turned into the nearest item.
 - D1 to D3, A1 and A2, Claude Code: Rashi's screen, two phones with one code, and `/both` are live. The new Sarvam key hears, understands and speaks. 25 fixed sounds and 3 test clips made. Checked: 139 unit tests, 9 design checks, 24 flow checks (two real browsers through the real Redis), `check-ai.mjs` all right. Odd: the AI first read "aloo khatam" as remove. Fixed in the prompt.
 - C1 to C6, Claude Code: Kokilaben's screen is live: saving, checkout, both ways of listening, voice changes, limits, the "How AI" sheet. Checked: 133 unit tests, 9 design checks, 16 new flow checks in `e2e/flows.spec.ts` with a stand-in recogniser, limits against the real Redis. Not checked: a real voice, and MP4 recording on an iPhone (needs a speech key and a phone). Odd: some computers never answer when sound is resumed, so recording doesn't wait for it.
 - B4, Claude Code: one state for Kokilaben's whole screen (`src/core/home.ts`), with saving. Order ids now take one Redis trip. Checked: every row of PRD 5.5 and what Rashi is told, 130 unit tests, build.

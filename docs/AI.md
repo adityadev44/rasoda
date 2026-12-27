@@ -23,6 +23,13 @@ The clips are computer voices, so real accuracy in a kitchen is not known yet. `
 
 **A mistake found and fixed:** the first prompt read "aloo khatam" (potatoes have run out) as "remove potatoes". The prompt now says that anything that has run out is an add, with two examples. `check-ai.mjs` tests it with phrases that aren't in the prompt.
 
+## Twelve spoken clips, start to finish
+`node scripts/score-clips.mjs` plays 12 clips (4 Hindi, 4 Hinglish, 4 English) to the real AI. **11 of 12 gave the right cart.** The keyword matcher, given the same heard words, got 10.
+- The miss: "The rice is finished, and we need tomatoes" was heard as "The chaachawale is finished…". The AI first turned the unknown word into curd. The prompt now says never to pick the nearest item, so it adds only the tomatoes.
+- These are computer voices in quiet files. Expect worse from real people in a kitchen.
+
+Four seconds of pure silence was once heard as "हाँ।" (yes). It changed nothing, because the AI cannot approve an order. Hiss and a low hum came back as "empty".
+
 ## The requests
 The Sarvam ones work as written. The Claude and OpenAI ones come from the docs and have not been called, because there is no key.
 - **Sarvam hearing:** `POST https://api.sarvam.ai/speech-to-text`, form data, `mode=codemix`, `keyterms` as one JSON list. `codemix` was chosen because Devanagari separates दाल (lentils) from डाल (put).

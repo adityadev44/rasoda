@@ -107,7 +107,7 @@ ${Object.keys(P).map((id) => `${id}: ${P[id].n}, ${MORE[id].aliases.join(", ")}`
 
 For each item mentioned give one change:
 - action: "add" for asked for or needed ("chahiye", "daal do"). An item that has run out must be bought, so it is always "add", never "remove" ("khatam", "khatam ho gaya", "nahi bacha", "finished"). "remove" only for an order to take it off ("hata do", "nahi chahiye", "mat mangao"). "set" for changing to an amount ("do kilo kar do").
-- productId: an id from the list. null if the store doesn't have the item. Moong, chana, masoor and urad dal are not toor dal: use null.
+- productId: an id from the list. null if the store doesn't have the item, or if the word is unclear. Never pick the nearest one. Moong, chana, masoor and urad dal are not toor dal: use null.
 - heard: the item's name exactly as said, nothing else.
 - amount and unit: only if a number was said for that item. Otherwise null. Don't work out amounts. A number without a unit has unit null. "aadha" is 0.5, "dedh" 1.5, "dhai" 2.5.
 - people: how many people, only on items the count was said for, such as "paneer bhi, chhe log hain". Otherwise null.

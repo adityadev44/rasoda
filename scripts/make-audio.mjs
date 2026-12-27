@@ -2,11 +2,11 @@
    Without one it only updates the list of files, so a real recording dropped into public/audio is used.
    Run: node scripts/make-audio.mjs. Files that exist are kept. Delete one to make it again. */
 import "./load.mjs";
+import { CLIPS } from "./clips.mjs";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 const { pick, speak } = await import("../src/server/providers.ts");
 const { SOUNDS } = await import("../src/core/replies.ts");
 
-const CLIPS = { "paneer-hatao": "पनीर हटा दो, दही डाल दो", "dal-khatam": "दाल ख़त्म। पनीर भी, छह लोग हैं।", "doodh-bread": "एक लीटर दूध, और ब्रेड" };
 const by = pick().speak[0];
 mkdirSync("public/audio", { recursive: true });
 
@@ -30,7 +30,7 @@ function mono16k(wav) {
 if (by) {
   for (const [name, text] of Object.entries(SOUNDS)) if (!existsSync(`public/audio/${name}.mp3`)) writeFileSync(`public/audio/${name}.mp3`, (await speak(by, text)).audio);
   mkdirSync("e2e/audio", { recursive: true });
-  for (const [name, text] of Object.entries(CLIPS)) if (!existsSync(`e2e/audio/${name}.wav`)) writeFileSync(`e2e/audio/${name}.wav`, mono16k((await speak(by, text, "wav")).audio));
+  for (const { file: name, say: text } of CLIPS) if (!existsSync(`e2e/audio/${name}.wav`)) writeFileSync(`e2e/audio/${name}.wav`, mono16k((await speak(by, text, "wav")).audio));
 } else console.log("No speech key. The browser's Hindi voice says everything that has no file.");
 
 const files = readdirSync("public/audio").filter((f) => f.endsWith(".mp3")).map((f) => f.slice(0, -4)).filter((f) => f in SOUNDS).sort();
