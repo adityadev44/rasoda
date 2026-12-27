@@ -1,5 +1,5 @@
 STATE: BUILDING
-NEXT: A1
+NEXT: B4
 
 *Any agent should be able to carry on from this file alone. Keep it short and true.*
 
@@ -16,15 +16,19 @@ None.
 None.
 
 ## Needs the owner
-None.
+- Optional: a `SARVAM_API_KEY` in Vercel Production and `.env.local`. Then run `node scripts/check-ai.mjs` and `node scripts/make-audio.mjs`. Without it the app uses the browser's listening and voice.
 
 ## Choices made
 - No AI key was set in the shell, so the app starts with the browser's listening and the keyword matcher.
+- OpenAI is not used for speaking: its speech models close on 6 January 2027. The browser's Hindi voice does it.
+- An AI price in dollars is shown in rupees at ₹93 to the dollar.
+- `/api/transcribe` also takes `seconds`, because recordings don't carry their own length. It is used only for the cost.
 
 ## Design changes
 None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- A1 to B3, Claude Code: provider choice and calls, server routes, one `say()`, cart, trust and matcher rules. Checked: 103 unit tests, build, every route by hand with and without Redis. Not checked: any paid AI call, because there is no key. Odd: Redis takes 1.5 s to connect the first time, so its time limit is 4 s.
 - A0, Claude Code: GitHub, Vercel and Railway Redis connected. Checked: `npm run check`, 9 design checks locally and on the live site, Redis ping. Odd: Vercel's preset had to be set to Next.js, and Redis needed a TCP proxy for a public address.
 - Starter: screens converted from the approved prototype. Checks pass.

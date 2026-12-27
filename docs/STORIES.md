@@ -16,11 +16,11 @@ Skip what is already done. If a sign-in is missing, write it under "Needs the ow
 
 ### A1. Test the AI that is really there
 PRD: 10, "Which model does what".
-- [ ] `src/server/providers.ts` picks the services, with a unit test for each mix of keys, including none.
-- [ ] `scripts/check-ai.mjs` calls every service that has a key, and says plainly which jobs the browser will do.
+- [x] `src/server/providers.ts` picks the services, with a unit test for each mix of keys, including none.
+- [x] `scripts/check-ai.mjs` calls every service that has a key, and says plainly which jobs the browser will do.
 - [ ] With a speech key: make test clips, try them on "Paneer hata do, dahi daal do", "Dal khatam. Paneer bhi, chhe log hain." and "Ek litre doodh, aur bread", and choose settings by accuracy.
 - [ ] With a text key: the same three phrases, typed in Roman and in Devanagari, give the right JSON.
-- [ ] `docs/AI.md` records what is used for each job, the requests that worked, the speeds and the measured cost. No keys.
+- [x] `docs/AI.md` records what is used for each job, the requests that worked, the speeds and the measured cost. No keys.
 
 If the docs and the API disagree, trust the API. **No key is not a blocker.** Go on with the browser and the matcher.
 
@@ -35,16 +35,16 @@ PRD: 10, "Replies Rashi hears".
 PRD: 5.5, 5.10, 8 and 10. Plain functions in `src/core/`, each with unit tests.
 
 ### B1. Cart
-- [ ] `applyChanges(lines, changes)` handles add, remove and set, the quantity rules, the 10-pack limit and the reason lines.
-- [ ] Every quantity example in the PRD passes.
+- [x] `applyChanges(lines, changes)` handles add, remove and set, the quantity rules, the 10-pack limit and the reason lines.
+- [x] Every quantity example in the PRD passes.
 
 ### B2. Trust
-- [ ] `decide()` passes every "asks when" and "sends when" case in the PRD.
-- [ ] Its inputs have no transcript and no AI output.
+- [x] `decide()` passes every "asks when" and "sends when" case in the PRD.
+- [x] Its inputs have no transcript and no AI output.
 
 ### B3. Keyword matcher
-- [ ] Reads the PRD's phrases in Roman and Devanagari, with the "daal do" trap handled.
-- [ ] Unknown words give no changes. It never guesses.
+- [x] Reads the PRD's phrases in Roman and Devanagari, with the "daal do" trap handled.
+- [x] Unknown words give no changes. It never guesses.
 
 ### B4. One state for everything
 - [ ] `next(state, event)` covers every tap in the prototype and every message between the phones.

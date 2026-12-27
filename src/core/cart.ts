@@ -1,0 +1,79 @@
+/* Turns changes into cart lines. All quantities, limits and prices are decided here, in code. */
+import { P, qty } from "./catalogue";
+import type { Change } from "./changes";
+import { MORE, USUALS, known, most } from "./products";
+
+export type Line = { productId: string; packs: number; reason: string };
+export type Asker = "cook" | "owner";
+
+const BASE: Record<string, [string, number]> = { g: ["g", 1], kg: ["g", 1000], ml: ["ml", 1], l: ["ml", 1000], L: ["ml", 1000], pieces: ["pieces", 1], piece: ["pieces", 1] };
+
+/** Packs needed for a spoken amount, rounded up. Null when the unit makes no sense for the product. */
+export function packsFor(id: string, amount: number, unit: Change["unit"]): number | null {
+  if (!unit || unit === "pack") return Math.ceil(amount);
+  const [have, haveSize] = BASE[P[id].ut];
+  const [want, wantSize] = BASE[unit];
+  // A kilo of milk and a litre of milk are the same thing to a shopper.
+  if (have !== want && (have === "pieces" || want === "pieces")) return want === "pieces" ? Math.ceil(amount) : null;
+  return Math.ceil(+((amount * wantSize) / (P[id].u * haveSize)).toFixed(6));
+}
+
+function spoken(id: string, amount: number, unit: Change["unit"], packs: number) {
+  if (!unit || unit === "pack" || (unit === "piece" && P[id].ut !== "pieces")) return qty(id, packs);
+  if (unit === "piece") return `${amount} ${amount === 1 ? "piece" : "pieces"}`;
+  const [name, size] = BASE[unit];
+  const v = +(amount * size).toFixed(3);
+  return v >= 1000 ? `${v / 1000} ${name === "g" ? "kg" : "L"}` : `${v} ${name}`;
+}
+
+/** How many packs, and the small line that says why. */
+export function amountFor(change: Change, asker: Asker, bought: (id: string) => boolean) {
+  const id = change.productId!;
+  const fromAmount = change.amount ? packsFor(id, change.amount, change.unit) : null;
+  if (fromAmount) {
+    const said = spoken(id, change.amount!, change.unit, fromAmount);
+    const reason = asker === "owner" ? `You asked for ${said}` : bought(id) ? `Rashi asked for ${said}` : "New for your home";
+    return { packs: fromAmount, reason, said: true };
+  }
+  const each = MORE[id].perPersonGrams;
+  if (change.people && each) return { packs: Math.ceil((change.people * each) / P[id].u), reason: `For ${change.people} people`, said: true };
+  return { packs: 1, reason: asker === "owner" ? "You asked for this" : bought(id) ? "Your usual" : "New for your home", said: false };
+}
+
+export type Applied<L extends Line> = { lines: L[]; removed: string[]; added: string[]; changed: string[]; missing: string[] };
+
+const usual = (id: string) => Object.hasOwn(USUALS, id);
+
+/** Applies changes in the order they were said. Never throws, and ignores ids the store doesn't have. */
+export function applyChanges<L extends Line>(lines: L[], changes: Change[], asker: Asker, bought: (id: string) => boolean = usual): Applied<L | Line> {
+  const out: (L | Line)[] = lines.map((l) => ({ ...l }));
+  const removed: string[] = [], added: string[] = [], changed: string[] = [], missing: string[] = [];
+  for (const c of changes) {
+    const id = c.productId;
+    if (!id || !known(id)) { if (c.heard && c.action !== "remove") missing.push(c.heard); continue; }
+    const at = out.findIndex((l) => l.productId === id);
+    if (c.action === "remove") {
+      if (at < 0) continue;
+      out.splice(at, 1);
+      if (added.includes(id)) added.splice(added.indexOf(id), 1);
+      else removed.push(id);
+      continue;
+    }
+    const want = amountFor(c, asker, bought);
+    if (at < 0) {
+      out.push({ productId: id, packs: Math.min(want.packs, most(id)), reason: want.reason });
+      const back = removed.indexOf(id);
+      if (back >= 0) { removed.splice(back, 1); changed.push(id); } else added.push(id);
+    } else if (want.said) {
+      // Saying the same thing twice is one line, not double.
+      const again = c.action === "set" || added.includes(id) || changed.includes(id);
+      const packs = Math.min(again ? (c.action === "set" ? want.packs : Math.max(out[at].packs, want.packs)) : out[at].packs + want.packs, most(id));
+      out[at] = { ...out[at], packs, reason: want.reason };
+      if (!added.includes(id) && !changed.includes(id)) changed.push(id);
+    }
+  }
+  return { lines: out, removed, added, changed, missing };
+}
+
+export const total = (lines: { productId: string; packs: number }[], price: (id: string) => number = (id) => P[id].pr) =>
+  lines.reduce((sum, l) => sum + price(l.productId) * l.packs, 0);
