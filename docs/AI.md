@@ -23,7 +23,9 @@ The clips are computer voices, so real accuracy in a kitchen is not known yet. `
 
 **A mistake found and fixed:** the first prompt read "aloo khatam" (potatoes have run out) as "remove potatoes". The prompt now says that anything that has run out is an add, with two examples. `check-ai.mjs` tests it with phrases that aren't in the prompt.
 
-**Items the store doesn't sell (28 December):** the prompt now says to report them with no product, because the AI used to leave them out, and once dropped the milk said with them. Code then checks every pick in `src/core/names.ts`: the product's own name must be in the words heard and in what was said.
+**Items the store doesn't sell (28 December):** the prompt now says to report them with no product, because the AI used to leave them out, and once dropped the milk said with them. Code then checks every pick in `src/core/names.ts`: the product's own name must be in the words heard and in what was said. The AI's answers vary from one call to the next, even at temperature 0. It sometimes leaves out an item that isn't sold, or loses a number of people, so code checks the words for both and fills them in. Asking the AI to list the items first was tried: it fixed eggs and broke tomatoes, so it was dropped.
+
+**A slow case:** now and then Sarvam pads its answer with blank lines until it is cut off. The app tries once more, then uses the keyword rules.
 
 **Rashi's first note** was played to the real AI once, by `scripts/read-first-note.mjs`: 2.22 paise to hear and 1.30 to understand. The result is saved in `src/core/first-note.ts`.
 

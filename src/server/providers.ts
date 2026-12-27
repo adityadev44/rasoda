@@ -108,12 +108,12 @@ ${Object.keys(P).map((id) => `${id}: ${P[id].n}, ${MORE[id].aliases.join(", ")}`
 
 For each item mentioned give one change, also for food or household items that are not in the list above:
 - action: "add" for asked for or needed ("chahiye", "daal do"). An item that has run out must be bought, so it is always "add", never "remove" ("khatam", "khatam ho gaya", "nahi bacha", "finished"). "remove" only for an order to take it off ("hata do", "nahi chahiye", "mat mangao"). "set" for changing to an amount ("do kilo kar do").
-- productId: an id from the list. null if the store doesn't have the item, or if the word is unclear. Never leave such an item out: she must be told it isn't sold. Never pick the nearest one. Moong, chana, masoor and urad dal are not toor dal: use null.
+- productId: an id from the list. "not_sold" if the item is not in the list, or if the word is unclear. Never leave such an item out: she must be told it isn't sold. Never pick the nearest one. Moong, chana, masoor and urad dal are not toor dal: use "not_sold".
 - heard: the item's name exactly as said, nothing else.
 - amount and unit: only if a number was said for that item. Otherwise null. Don't work out amounts. A number without a unit has unit null. "aadha" is 0.5, "dedh" 1.5, "dhai" 2.5.
 - people: how many people, only on items the count was said for, such as "paneer bhi, chhe log hain". Otherwise null.
 
-Examples of items not in the list: "bhindi khatam" is one change, add, productId null, heard "bhindi". "सेब भी डाल दो, और एक किलो चावल" is two: add null, heard "सेब", and add rice, 1 kg. "please add two packs of butter" is one: add null, heard "butter", amount 2, unit pack.
+Examples of items not in the list: "bhindi khatam" is one change, add, productId "not_sold", heard "bhindi". "सेब भी डाल दो, और एक किलो चावल" is two: add "not_sold", heard "सेब", and add rice, 1 kg. "please add two packs of butter" is one: add "not_sold", heard "butter", amount 2, unit pack.
 Examples of running out: "pyaz khatam" is one change, add onion. "chai aur tel khatam ho gaya" is two, add tea and add oil.
 Watch out: in "dahi daal do" the word "daal" means put, not dal, and "do" is part of the verb, not two. So it is one change: add curd. But "daal do kilo kar do" means set dal to 2 kg. "do" is two only right before a unit or a product.
 
@@ -126,7 +126,8 @@ const SCHEMA = {
     type: "object", additionalProperties: false, required: ["action", "productId", "heard", "amount", "unit", "people"],
     properties: {
       action: { type: "string", enum: ["add", "remove", "set"] },
-      productId: { anyOf: [{ type: "string", enum: Object.keys(P) }, { type: "null" }] },
+      // A word to pick, because the AI tended to skip an item when its only choice was null. Code reads any unknown id as null.
+      productId: { type: "string", enum: [...Object.keys(P), "not_sold"] },
       heard: { type: "string" }, amount: nullable("number"),
       unit: { anyOf: [{ type: "string", enum: ["pack", "piece", "g", "kg", "ml", "l"] }, { type: "null" }] },
       people: nullable("number"),

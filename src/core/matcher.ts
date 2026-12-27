@@ -3,9 +3,9 @@
 import type { Change } from "./changes";
 import { MORE } from "./products";
 
-const NUMBERS: Record<string, number> = {};
+export const NUMBERS: Record<string, number> = {};
 const num = (n: number, words: string) => words.split(" ").forEach((w) => (NUMBERS[plain(w)] = n));
-const UNITS: Record<string, Change["unit"] | "dozen" | "pav"> = {};
+export const UNITS: Record<string, Change["unit"] | "dozen" | "pav"> = {};
 const unit = (u: Change["unit"] | "dozen" | "pav", words: string) => words.split(" ").forEach((w) => (UNITS[plain(w)] = u));
 
 /** One spelling for each word: lower case, no nukta, Indian digits as 0 to 9. */
