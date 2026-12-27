@@ -82,7 +82,9 @@ async function fits(page: Page, what: string) {
 for (const width of [320, 375, 390, 430, 768, 1280]) {
   test(`${width} wide: every screen fits, with no errors in the console`, async ({ page }) => {
     const errors: string[] = [];
-    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    // On the live site, the stand-in recogniser itself blocks /api/interpret. That one error is the test's own.
+    const ours = (url: string) => Boolean(process.env.BASE_URL) && url.endsWith("/api/interpret");
+    page.on("console", (m) => { if (m.type() === "error" && !ours(m.location().url)) errors.push(m.text()); });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewportSize({ width, height: width < 400 ? 568 : 844 });
     await hindiVoice(page);

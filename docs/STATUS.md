@@ -21,7 +21,7 @@ https://rasoda-olive.vercel.app opens without signing in. Every push to `main` d
 - **PRD section 15 needs people:** a stranger ordering without help, and changing the cart by voice on the first try.
 
 ## Browser checks pending
-None.
+- One full run on the live site with no failures, one worker, with nothing else running. Start with `-g "wide: every"`.
 
 ## Blocked
 None.
@@ -55,7 +55,7 @@ None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
-- F2, Claude Code: a fresh clone passes `npm ci`, check and all 44 browser checks once `.env.local` is in place (10 need Redis). Live voice passes. In the full live run 39 passed and 7 failed: the six width checks in `break.spec.ts` and the date check in `flows.spec.ts`.
+- F2, Claude Code: a fresh clone passes `npm ci`, check and all 44 browser checks once `.env.local` is in place (10 need Redis). Live voice passes. In the full live run 39 passed and 7 failed: the six width checks in `break.spec.ts` and the date check in `flows.spec.ts`. At least the 320 width failure was a console error the test itself causes on the live site (it blocks `/api/interpret`), so that one address is no longer counted. The date check was a page load that timed out. Run again alone, three at a time: date, 320, 390, 430 and 1280 pass; 375 (a tap timed out) and 768 (words didn't appear) failed, cause not known. All six widths pass locally.
 - E1, Claude Code: a robot orders on the live site by voice, on one phone and on two, with the real AI. Checked: three runs in a row, seven times each for five speeds in docs/AI.md, first card in about half a second on slowed-down 4G. Odd: if she doesn't tap to finish, her words miss the PRD's 2.5 s target, because the 2 s of quiet counts.
 - E2 and F1, Claude Code: broke it on purpose, and wrote the README. Checked: 139 unit tests, 44 local browser checks, silence and noise with the real AI, a wrong key, no Redis, six widths, keyboard only, keys not in the build. Fixed: a reply held while Rashi talks now waits until she has seen "say it again"; if the server is busy, her phone's own listening takes the next try; an unclear word is no longer turned into the nearest item.
 - D1 to D3, A1 and A2, Claude Code: Rashi's screen, two phones with one code, and `/both` are live. The new Sarvam key hears, understands and speaks. 25 fixed sounds and 3 test clips made. Checked: 139 unit tests, 9 design checks, 24 flow checks (two real browsers through the real Redis), `check-ai.mjs` all right. Odd: the AI first read "aloo khatam" as remove. Fixed in the prompt.
