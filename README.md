@@ -51,7 +51,7 @@ Claude and OpenAI are also wired in and are used if their keys exist. They have 
 
 **Measured on 27 December 2026:**
 - Changing the cart by voice costs about 3 to 5 paise. Rashi's list costs more, because it is also read aloud at ₹2 per 1,000 characters.
-- On the live site, her words show about 2 to 3 seconds after recording stops, and the cart changes within 4.
+- On the live site, her words show 1.3 to 2.8 seconds after recording stops, and the cart changes within 4. Recording stops when she taps, or after 2 seconds of quiet, so add 2 seconds if she doesn't tap.
 - **11 of 12 test clips gave the right cart:** 4 Hindi, 4 Hinglish and 4 English. **These are computer voices in a quiet file.** Real people in a real kitchen will do worse, and that has not been measured.
 
 Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" in the app shows the real words, the model used and the cost of each order.

@@ -30,6 +30,29 @@ The clips are computer voices, so real accuracy in a kitchen is not known yet. `
 
 Four seconds of pure silence was once heard as "हाँ।" (yes). It changed nothing, because the AI cannot approve an order. Hiss and a low hum came back as "empty".
 
+## Speeds on the live site
+A robot browser plays a clip into its microphone and orders with the real AI (`e2e/live.spec.ts`). Times start when the recording is sent, which is 2 seconds after the voice stops. In milliseconds, on 27 December 2026. Seven runs of each. The first four came while the tests were still being fixed, and the last three passed in a row.
+
+| | Runs |
+|---|---|
+| Kokilaben: her words show | 2314, 1814, 1812, 2823, 2315, 1325, 1812 |
+| Kokilaben: the cart changes | 3111, 2619, 2612, 3627, 3620, 2625, 2609 |
+| Rashi: pictures show | 2824, 2826, 2825, 2818, 3326, 2815, 2820 |
+| Her card reaches the other phone, after she sends | 804, 1814, 1809, 2319, 1810, 1808, 2316 |
+| The answer reaches Rashi | 1305, 1305, 1306, 3328, 2817, 1306, 3327 |
+
+**Against the PRD's targets, one is missed and one is close.** The PRD counts from when she stops talking.
+
+| Target | If she taps to finish | If she just stops talking (add 2 s) |
+|---|---|---|
+| Words in under 2.5 s | 6 of 7 | **0 of 7**, 3.3 to 4.8 s |
+| Cart in under 5 s | 7 of 7 | **4 of 7**, 4.6 to 5.6 s |
+| Card on the other phone in under 5 s | 7 of 7 | 7 of 7 |
+
+The PRD also asks for 2 seconds of quiet, and that alone uses most of the first target. A shorter wait would fix it but could cut her off, so it was left alone.
+
+The test looks every half second or so, so each time can be up to that much too long. The slow 2823 came while another test run was using the same laptop.
+
 ## The requests
 The Sarvam ones work as written. The Claude and OpenAI ones come from the docs and have not been called, because there is no key.
 - **Sarvam hearing:** `POST https://api.sarvam.ai/speech-to-text`, form data, `mode=codemix`, `keyterms` as one JSON list. `codemix` was chosen because Devanagari separates दाल (lentils) from डाल (put).

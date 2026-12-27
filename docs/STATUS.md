@@ -1,5 +1,5 @@
 STATE: BUILDING
-NEXT: E1: three live runs in a row, ten speeds
+NEXT: F2: final check
 
 *Any agent should be able to carry on from this file alone. Keep it short and true.*
 
@@ -45,6 +45,7 @@ None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- E1, Claude Code: a robot orders on the live site by voice, on one phone and on two, with the real AI. Checked: three runs in a row, seven times each for five speeds in docs/AI.md, first card in about half a second on slowed-down 4G. Odd: if she doesn't tap to finish, her words miss the PRD's 2.5 s target, because the 2 s of quiet counts.
 - E2 and F1, Claude Code: broke it on purpose, and wrote the README. Checked: 139 unit tests, 44 local browser checks, silence and noise with the real AI, a wrong key, no Redis, six widths, keyboard only, keys not in the build. Fixed: a reply held while Rashi talks now waits until she has seen "say it again"; if the server is busy, her phone's own listening takes the next try; an unclear word is no longer turned into the nearest item.
 - D1 to D3, A1 and A2, Claude Code: Rashi's screen, two phones with one code, and `/both` are live. The new Sarvam key hears, understands and speaks. 25 fixed sounds and 3 test clips made. Checked: 139 unit tests, 9 design checks, 24 flow checks (two real browsers through the real Redis), `check-ai.mjs` all right. Odd: the AI first read "aloo khatam" as remove. Fixed in the prompt.
 - C1 to C6, Claude Code: Kokilaben's screen is live: saving, checkout, both ways of listening, voice changes, limits, the "How AI" sheet. Checked: 133 unit tests, 9 design checks, 16 new flow checks in `e2e/flows.spec.ts` with a stand-in recogniser, limits against the real Redis. Not checked: a real voice, and MP4 recording on an iPhone (needs a speech key and a phone). Odd: some computers never answer when sound is resumed, so recording doesn't wait for it.

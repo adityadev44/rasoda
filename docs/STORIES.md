@@ -119,9 +119,9 @@ PRD: 5.8 and 5.9.
 ## E. Prove it holds
 
 ### E1. A robot uses the live site by voice
-- [ ] `e2e/live.spec.ts` opens the live site in a browser whose microphone plays a test clip, and orders ₹215 with the real AI.
-- [ ] The same for Rashi: a clip in, a card on a second browser, an answer back.
-- [ ] Runs three times in a row without a failure. Record ten speeds in `docs/AI.md`, next to the PRD's targets.
+- [x] `e2e/live.spec.ts` opens the live site in a browser whose microphone plays a test clip, and orders ₹215 with the real AI.
+- [x] The same for Rashi: a clip in, a card on a second browser, an answer back.
+- [x] Runs three times in a row without a failure. Record ten speeds in `docs/AI.md`, next to the PRD's targets.
 - [x] With no speech key, a robot can't test the browser's own listening. Test with a stand-in recogniser and the text box, and write "voice needs a real phone test" under "Needs the owner".
 
 ### E2. Break it on purpose
