@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Change } from "./changes";
 import { applyChanges } from "./cart";
 import { checkNames, named, read, unsold } from "./names";
+import { match, plain } from "./matcher";
 import { MORE } from "./products";
 
 const pick = (productId: string | null, heard: string, more: Partial<Change> = {}): Change => ({ action: "add", productId, heard, amount: null, unit: null, people: null, ...more });
@@ -10,7 +11,7 @@ test("every product's own names pass", () => {
   for (const [id, m] of Object.entries(MORE)) for (const a of m.aliases) expect([id, a, named(id, a, `${a} khatam`)]).toEqual([id, a, true]);
 });
 test.each([["dal", "daal", "Daal do kilo kar do"], ["paneer", "panner", "panner bhi"], ["tomato", "tamataron", "tamataron ka packet"], ["onion", "pyaaz", "Pyaaz khatam"], ["milk", "मिल्क", "मिल्क चाहिए"], ["dal", "toor daal", "toor daal daal do"], ["biscuit", "biskit", "biskit chahiye"], ["curd", "दही", "दही डाल दो"]])("%s from %s", (id, heard, text) => expect(named(id, heard, text)).toBe(true));
-test.each([["dal", "ande", "Ande bhi daal do"], ["dal", "daal", "Ande bhi daal do"], ["onion", "ande", "Ande khatam"], ["onion", "anda", "anda khatam"], ["dal", "chana dal", "chana dal khatam"], ["oil", "tea", "tea khatam"], ["oil", "coconut oil", "coconut oil"], ["tea", "chini", "chini khatam"], ["dal", "dalia", "dalia khatam"], ["dish", "eggs", "Add a dozen eggs please"], ["onion", "onion", "Ande khatam ho gaye"], ["curd", "", "dahi"]])("not %s from %s", (id, heard, text) => expect(named(id, heard, text)).toBe(false));
+test.each([["dal", "ande", "Ande bhi daal do"], ["dal", "daal", "Ande bhi daal do"], ["onion", "ande", "Ande khatam"], ["onion", "anda", "anda khatam"], ["dal", "chana dal", "chana dal khatam"], ["chilli", "lal mirch", "lal mirch khatam"], ["butter", "butter milk", "butter milk"], ["cashew", "kaddu", "kaddu khatam"], ["banana", "karela", "karela"], ["oil", "tea", "tea khatam"], ["oil", "coconut oil", "coconut oil"], ["coconut", "coconut oil", "coconut oil"], ["tea", "chini", "chini khatam"], ["dal", "dalia", "dalia khatam"], ["dish", "eggs", "Add a dozen eggs please"], ["onion", "onion", "Ande khatam ho gaye"], ["curd", "", "dahi"]])("not %s from %s", (id, heard, text) => expect(named(id, heard, text)).toBe(false));
 
 test("eggs and milk adds only milk", () => {
   const text = "Ande bhi daal do, aur do litre doodh";
@@ -23,9 +24,9 @@ test.each([["Ande", "ande"], ["a dozen eggs please", "eggs"], ["Ande khatam ho g
 
 test("a product's exact name is that product, even if the AI says it isn't sold", () => {
   expect(checkNames([pick(null, "दाल")], "दाल ख़त्म।")[0].productId).toBe("dal");
-  for (const [heard, text] of [["chana dal", "chana dal khatam"], ["daal", "Ande bhi daal do"], ["bhindi", "bhindi khatam"]]) expect(checkNames([pick(null, heard)], text)[0].productId).toBe(null);
+  for (const [heard, text] of [["lobia dal", "lobia dal khatam"], ["daal", "Ande bhi daal do"], ["hing", "hing khatam"]]) expect(checkNames([pick(null, heard)], text)[0].productId).toBe(null);
 });
-test.each([["We need cheese", "cheese"], ["Add a dozen eggs please", "eggs"], ["Ande khatam ho gaye", "ande"], ["do kilo aam", "aam"], ["hing chahiye", "hing"], ["अंडे ख़त्म हो गए", "अंडे"], ["Ande bhi daal do, aur do litre doodh", "ande"], ["ande aur doodh chahiye", ""], ["bhindi khatam aur doodh chahiye", "bhindi"]])("left out by the AI, still reported: %s", (text, word) => {
+test.each([["We need cheese", "cheese"], ["Add a dozen eggs please", "eggs"], ["Ande khatam ho gaye", "ande"], ["do kilo aam", "aam"], ["hing chahiye", "hing"], ["अंडे ख़त्म हो गए", "अंडे"], ["Ande bhi daal do, aur do litre doodh", "ande"], ["ande aur doodh chahiye", ""], ["hing khatam aur doodh chahiye", "hing"]])("left out by the AI, still reported: %s", (text, word) => {
   expect(read(text).filter((c) => !c.productId).map((c) => c.heard)).toEqual(word ? [word] : []);
   expect(checkNames([], text)).toEqual(read(text));
 });
@@ -43,3 +44,28 @@ test("a count of people is not an amount", () => {
   expect(checkNames([pick("paneer", "paneer", { action: "remove" })], "paneer hata do")[0]).toMatchObject({ people: null });
   expect(checkNames([pick("paneer", "paneer", { amount: 4 })], "paneer 4 packet")[0]).toMatchObject({ amount: 4, people: null });
 });
+
+test("no name belongs to two products, and each one finds its own", () => {
+  const seen = new Map<string, string>();
+  for (const [id, m] of Object.entries(MORE)) for (const a of m.aliases) {
+    const key = plain(a);
+    expect([a, seen.get(key) ?? id]).toEqual([a, id]);
+    seen.set(key, id);
+    expect([a, match(`${a} chahiye`).map((c) => c.productId)]).toEqual([a, [id]]);
+    expect([a, checkNames([pick(null, a)], `${a} chahiye`)[0].productId]).toEqual([a, id]);
+  }
+  expect(seen.size).toBeGreaterThan(450);
+});
+test("a wrong pick between two products we do have is put right", () => {
+  expect(checkNames([pick("dal", "moong dal")], "moong dal khatam")[0].productId).toBe("moong");
+  expect(checkNames([pick("onion", "chini")], "chini khatam")[0].productId).toBe("sugar");
+});
+
+test("an amount said once goes only to the item it was said with", () => {
+  const two = (a: string, b: string, text: string) => checkNames([a, b].map((h) => ({ ...pick(null, h), amount: 2, unit: "kg" as const })), text).map((c) => c.amount);
+  expect(two("bread", "rice", "bread and two kilos of rice")).toEqual([null, 2]);
+  expect(two("चीनी", "नमक", "दो किलो चीनी और नमक")).toEqual([2, null]);
+  expect(two("onion", "tomato", "do kilo onion, do kilo tomato")).toEqual([2, 2]);
+  expect(two("onion", "tomato", "onion aur tomato dono do kilo")).toEqual([2, 2]);
+});
+test("a verb left over is not an item", () => expect(read("ghee khatam, ek litre lana").map((c) => c.heard)).toEqual(["ghee"]));

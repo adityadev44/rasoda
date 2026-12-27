@@ -2,6 +2,7 @@
    Verbs are found first, because in "dahi daal do" the word "daal" means "put", not dal. */
 import type { Change } from "./changes";
 import { MORE } from "./products";
+import { NOT_THESE } from "./shelf";
 
 export const NUMBERS: Record<string, number> = {};
 const num = (n: number, words: string) => words.split(" ").forEach((w) => (NUMBERS[plain(w)] = n));
@@ -30,8 +31,8 @@ const JOIN = new Set("aur and phir और तथा".split(" ").map(plain));
 export const PUT = new Set("daal dal dhal dall दाल डाल".split(" ").map(plain));
 const DO = new Set("do दो".split(" "));
 const FINISHED = new Set("hai he hain bachi bacha bache rahi raha rahe है हैं बची बचा बचे रही रहा रहे".split(" ").map(plain));
-// Kinds of dal and oil the store doesn't have. "Chana dal" must not become toor dal.
-export const OTHER = new Set("moong mung chana masoor urad rajma coconut nariyal mustard sarson मूंग चना मसूर उड़द नारियल सरसों".split(" ").map(plain));
+// Kinds of dal the store doesn't have. "Lobia dal" must not become toor dal.
+export const OTHER = new Set("lobia matki kulthi panchmel mix mixed लोबिया मटकी कुल्थी पंचमेल".split(" ").map(plain));
 
 /** Numbers, units and small words that are never part of an item's name. */
 const SMALL = new Set("bhi please some the of any more add put get send order need want i we bhaiya zara thoda thode thodi भी कुछ थोड़ा थोड़े थोड़ी प्लीज़".split(" ").map(plain));
@@ -50,7 +51,7 @@ const FRONT: Verb[] = ([
 ] as [Verb["is"], string[][]][]).flatMap(([is, all]) => all.map((w) => ({ words: w, is, before: true })));
 const longest = <T extends { words: string[] }>(a: T, b: T) => b.words.length - a.words.length;
 VERBS.push(...FRONT); VERBS.sort(longest);
-const PRODUCTS = Object.entries(MORE).flatMap(([id, m]) => m.aliases.map((a) => ({ id, words: plain(a).split(" ") }))).sort(longest);
+const PRODUCTS = Object.entries(MORE).flatMap(([id, m]) => m.aliases.map((a) => ({ id, words: plain(a).split(" ") }))).concat(NOT_THESE.map((a) => ({ id: "", words: plain(a).split(" ") }))).sort(longest);
 
 type Item = { id: string; heard: string; amount: number | null; unit: Change["unit"]; clause: number; action?: Verb["is"] };
 type Token = { t: "item"; item: Item } | { t: "amount"; n: number; unit: Change["unit"]; clause: number } | { t: "people"; n: number } | { t: "verb"; verb: Verb; clause: number };
@@ -100,6 +101,7 @@ export function match(text: string): Change[] {
     if (HUNDRED.has(w) && isUnit(all[i + 1])) { tokens.push({ t: "amount", n: 100, unit: UNITS[all[i + 1]] as Change["unit"], clause }); i += 2; continue; }
 
     const p = productAt(all, i) ?? (PUT.has(w) ? { id: "dal", words: [w] } : undefined);
+    if (p && !p.id) { i += p.words.length; continue; }
     if (p) {
       const last = tokens.at(-1);
       // "toor dal" and "basmati rice" name one product.

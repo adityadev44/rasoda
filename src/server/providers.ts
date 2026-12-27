@@ -76,7 +76,7 @@ export async function firstOf<T>(list: Provider[], job: (p: Provider) => Promise
 }
 
 /* ---- hearing ---- */
-const HINTS = ["hata do", "daal do", "kar do", "khatam", "chahiye", "chhe log", "do kilo", ...Object.values(MORE).flatMap((m) => m.aliases.slice(0, 2))].slice(0, 50);
+const HINTS = ["hata do", "daal do", "kar do", "khatam", "chahiye", "chhe log", "do kilo", ...Object.keys(MORE).slice(0, 16).flatMap((id) => MORE[id].aliases.slice(0, 2)), ...Object.keys(MORE).slice(16).map((id) => P[id].h as string)].slice(0, 50);
 
 export async function hear(p: Provider, audio: Blob, seconds: number) {
   const name = `note.${audio.type.includes("mp4") || audio.type.includes("m4a") ? "mp4" : audio.type.includes("wav") ? "wav" : audio.type.includes("mpeg") ? "mp3" : "webm"}`;
@@ -108,12 +108,12 @@ ${Object.keys(P).map((id) => `${id}: ${P[id].n}, ${MORE[id].aliases.join(", ")}`
 
 For each item mentioned give one change, also for food or household items that are not in the list above:
 - action: "add" for asked for or needed ("chahiye", "daal do"). An item that has run out must be bought, so it is always "add", never "remove" ("khatam", "khatam ho gaya", "nahi bacha", "finished"). "remove" only for an order to take it off ("hata do", "nahi chahiye", "mat mangao"). "set" for changing to an amount ("do kilo kar do").
-- productId: an id from the list. "not_sold" if the item is not in the list, or if the word is unclear. Never leave such an item out: she must be told it isn't sold. Never pick the nearest one. Moong, chana, masoor and urad dal are not toor dal: use "not_sold".
+- productId: an id from the list. "not_sold" if the item is not in the list, or if the word is unclear. Never leave such an item out: she must be told it isn't sold. Never pick the nearest one. Each dal is its own product: only toor, arhar or plain "dal" is dal.
 - heard: the item's name exactly as said, nothing else.
 - amount and unit: only if a number was said for that item. Otherwise null. Don't work out amounts. A number without a unit has unit null. "aadha" is 0.5, "dedh" 1.5, "dhai" 2.5.
 - people: how many people, only on items the count was said for, such as "paneer bhi, chhe log hain". Otherwise null.
 
-Examples of items not in the list: "bhindi khatam" is one change, add, productId "not_sold", heard "bhindi". "सेब भी डाल दो, और एक किलो चावल" is two: add "not_sold", heard "सेब", and add rice, 1 kg. "please add two packs of butter" is one: add "not_sold", heard "butter", amount 2, unit pack.
+Examples of items not in the list: "hing khatam" is one change, add, productId "not_sold", heard "hing". "आम भी डाल दो, और एक किलो चावल" is two: add "not_sold", heard "आम", and add rice, 1 kg. "please add two packs of cheese" is one: add "not_sold", heard "cheese", amount 2, unit pack.
 Examples of running out: "pyaz khatam" is one change, add onion. "chai aur tel khatam ho gaya" is two, add tea and add oil.
 Watch out: in "dahi daal do" the word "daal" means put, not dal, and "do" is part of the verb, not two. So it is one change: add curd. But "daal do kilo kar do" means set dal to 2 kg. "do" is two only right before a unit or a product.
 

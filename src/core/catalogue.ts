@@ -1,5 +1,7 @@
 /* Products, icons and money helpers, from the approved prototype. Prices are in rupees. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { shelf } from "./shelf";
+
 export const cubes = (at: any, k: any, h: any) => ({a:at.map(([x,y]: number[])=>`M${x} ${y}l${k} ${-k/2} ${k} ${k/2} ${-k} ${k/2}z`).join(''),af:'#FBF5E3',b:at.map(([x,y]: number[])=>`M${x} ${y}l${k} ${k/2}v${h}l${-k} ${-k/2}z`).join(''),bf:'#E9DBB4',c:at.map(([x,y]: number[])=>`M${x+2*k} ${y}l${-k} ${k/2}v${h}l${k} ${-k/2}z`).join(''),cf:'#CDB985',d:'',df:'none',e:'',ef:'none'});
 export const ci = (x: any, y: any, r: any) => `M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0z`;
 export const bag = (c: any, s: any, w: any, g: any) => ({a:'M16 13h32l4 41a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z',af:c,b:'M41 13h7l4 41a4 4 0 0 1-4 4h-6z',bf:s,c:'M15 6h34v8H15z',cf:s,d:'M19 36a13 11 0 1 0 26 0a13 11 0 1 0-26 0z',df:w,e:ci(26,35,2.6)+ci(33,31,2.6)+ci(38,37,2.6)+ci(31,40,2.6),ef:g});
@@ -23,7 +25,13 @@ export const P: Record<string, any> = {
  biscuit:{n:'Biscuits',s:'biscuits',h:'बिस्कुट',pk:'200 g',u:200,ut:'g',pr:35,art:{a:'M6 22h52v22H6z',af:'#E9782B',b:'M6 38h52v6H6z',bf:'#B9540F',c:'M6 22l-3 3 3 3-3 3 3 3-3 3 3 4zM58 22l3 3-3 3 3 3-3 3 3 3-3 4z',cf:'#B9540F',d:ci(32,33,13),df:'#EBC384',e:ci(28,30,1.6)+ci(36,30,1.6)+ci(32,37,1.6),ef:'#A26E2C'}},
  dish:{n:'Dishwash liquid',s:'dishwash',h:'बर्तन साबुन',pk:'500 ml',u:500,ut:'ml',pr:105,art:bottle('#59B457','#378A38','#1D3FB8','#FFFFFF')}
 };
-export const qty = (id: any, k: any) => { const p=P[id]; let v=p.u*k, u=p.ut; if(u==='g'&&v>=1000){v=v/1000;u='kg'} return v+' '+u; };
+/** Words and stock of the products in shelf.ts. products.ts has them for the first 16. */
+export const SHELF: Record<string, { stock: number; aliases: string[] }> = {};
+for (const [id, n, s, h, u, ut, pr, stock, art, words] of shelf({ bag, box, bottle, ci })) {
+  P[id] = { n, s, h, pk: `${u} ${ut === "pieces" && u === 1 ? "piece" : ut}`, u, ut, pr, art };
+  SHELF[id] = { stock, aliases: words.split(", ") };
+}
+export const qty = (id: any, k: any) => { const p=P[id]; let v=p.u*k, u=p.ut; if(u==='g'&&v>=1000){v=v/1000;u='kg'} if(u==='ml'&&v>=1000){v=v/1000;u='L'} if(u==='pieces'&&v===1)u='piece'; return v+' '+u; };
 export const rs = (v: number) => '₹'+v.toLocaleString('en-IN');
 export const list = (a: string[]) => a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 export const cap = (t: string) => t.charAt(0).toUpperCase()+t.slice(1);

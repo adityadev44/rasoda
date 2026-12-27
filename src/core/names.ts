@@ -3,6 +3,7 @@ import { P } from "./catalogue";
 import type { Change } from "./changes";
 import { NOT_A_NAME, NUMBERS, OTHER, PUT, UNITS, VERBS, match, plain } from "./matcher";
 import { MORE } from "./products";
+import { NOT_THESE } from "./shelf";
 
 /** English names as a Hindi recogniser writes them. Only for this check: "बनाना" is also "to make". */
 const HEARD_AS: Record<string, string[]> = {
@@ -28,8 +29,25 @@ function alike(a: string, b: string) {
   const most = Math.max([...a].length, [...b].length);
   return most > 3 && a[0] === b[0] && apart(a, b) <= (most < 7 ? 1 : 2);
 }
+const ALL = [...Object.entries(NAMES).flatMap(([id, names]) => names.map((name) => ({ id, name }))), ...NOT_THESE.map((a) => ({ id: "", name: split(a) }))];
+/** Each thing named here, longest name first: "chana dal" is chana dal, not dal. An exact word beats a near one. */
+function things(all: string[]) {
+  const out: { id: string; words: string[] }[] = [];
+  for (let i = 0; i < all.length; ) {
+    let best: { id: string; size: number; off: number } | undefined;
+    for (const { id, name } of ALL) {
+      if (best && name.length < best.size) continue;
+      if (i + name.length > all.length || !name.every((w, j) => alike(all[i + j], w))) continue;
+      const off = name.reduce((n, w, j) => n + (w === all[i + j] ? 0 : apart(all[i + j], w)), 0);
+      if (!best || name.length > best.size || off < best.off) best = { id, size: name.length, off };
+    }
+    if (best) out.push({ id: best.id, words: all.slice(i, i + best.size) });
+    i += best?.size ?? 1;
+  }
+  return out;
+}
 /** The words here that name the product. */
-const found = (id: string, all: string[]) => all.flatMap((_, i) => NAMES[id].filter((name) => i + name.length <= all.length && name.every((w, j) => alike(all[i + j], w))).flatMap((name) => all.slice(i, i + name.length)));
+const found = (id: string, all: string[]) => things(all).filter((t) => t.id === id).flatMap((t) => t.words);
 
 /** Is this product really named, both in what the AI says it heard and in what was said? */
 export function named(id: string, heard: string, text: string) {
@@ -50,14 +68,27 @@ export function checkNames(changes: Change[], text: string): Change[] {
   // Nothing at all from the AI: the keyword rules say what was asked.
   if (!changes.length) return read(text);
   const checked = changes.map((c) => {
-    // A pick whose words don't name the product is an item the store doesn't have. The other way round, a product's own name is that product.
-    const id = c.productId ?? exactly(c.heard), productId = id && named(id, c.heard, text) ? id : null;
+    // The words decide. A product's own name is that product, whatever the AI picked. Words that name nothing here are something the store doesn't have.
+    const ok = (id: string | null) => (id && named(id, c.heard, text) ? id : null), productId = ok(c.productId) ?? ok(exactly(c.heard));
     // If only a number of people was said, that is the size. The AI may lose it, or turn it into four packs.
     const rule = byRule.find((r) => r.productId === productId && r.people && !r.amount);
     const people = productId && rule && c.action !== "remove";
     return people ? { ...c, productId, amount: null, unit: null, people: rule.people } : { ...c, productId };
   });
-  return [...checked, ...askedFor(text, checked)];
+  const own = onlyTheirs(checked, text);
+  return [...own, ...askedFor(text, own)];
+}
+
+const EACH = new Set("each both dono donon sab sabhi दोनों दोनो सब सभी".split(" ").map(plain));
+/** "Bread and two kilos of rice": the AI may give the two kilos to both. An amount said once belongs to the item it was said with. */
+function onlyTheirs(changes: Change[], text: string): Change[] {
+  if (split(text).some((w) => EACH.has(w))) return changes;
+  const phrases = text.split(JOINS).map(split), counted = (all: string[]) => all.some((w) => Object.hasOwn(NUMBERS, w) || Object.hasOwn(UNITS, w) || /^\d/.test(w));
+  return changes.map((c) => {
+    const same = c.productId && c.amount && changes.some((x) => x !== c && x.amount === c.amount && x.unit === c.unit);
+    const mine = same ? phrases.filter((p) => found(c.productId!, p).length) : [];
+    return mine.length && !mine.some(counted) ? { ...c, amount: null, unit: null } : c;
+  });
 }
 
 /** The keyword rules, and the items they can tell were asked for but the store doesn't have. */
@@ -71,13 +102,14 @@ export function unsold(heard: string) {
   return words.slice(0, end).filter((_, i) => !NOT_A_NAME(flat[i])).slice(0, 3).join(" ").toLowerCase();
 }
 
-const NOT_AN_ITEM = new Set("it that this them me us you something anything everything kuch sab yeh ye woh wo isko usko ho gaya gayi gaye kar karo hai hain ko ka ki ke liye didi to help यह ये वह वो कुछ सब हो गया गई गए कर है हैं को का की के लिए दीदी".split(" ").map(plain));
+const JOINS = /[,.;!?।|\n]+|\s(?:aur|and|phir|और|तथा)\s/i;
+const NOT_AN_ITEM = new Set("lana laana lena dena bhejna mangana mangwana लाना लेना देना भेजना मँगाना मंगाना मँगवाना मंगवाना it that this them me us you something anything everything kuch sab yeh ye woh wo isko usko ho gaya gayi gaye kar karo hai hain ko ka ki ke liye didi to help यह ये वह वो कुछ सब हो गया गई गए कर है हैं को का की के लिए दीदी".split(" ").map(plain));
 /** "We need cheese" asks for cheese. Only with a clear asking word or a measure, one or two words left over, and no product in the phrase. */
 function askedFor(text: string, got: Change[]): Change[] {
-  const phrases = text.split(/[,.;!?।|\n]+|\s(?:aur|and|phir|और|तथा)\s/i).filter((p) => p.trim());
+  const phrases = text.split(JOINS).filter((p) => p.trim());
   return phrases.flatMap((phrase): Change[] => {
     const all = split(phrase), at = (v: (typeof VERBS)[number]) => all.findIndex((_, i) => v.words.every((w, j) => all[i + j] === w));
-    if (match(phrase).length || Object.keys(NAMES).some((id) => found(id, all).some((w) => !PUT.has(w)))) return [];
+    if (match(phrase).length || things(all).some((t) => t.id && t.words.some((w) => !PUT.has(w)))) return [];
     if (got.some((c) => split(c.heard).some((w) => all.includes(w)))) return [];
     const verb = VERBS.find((v) => at(v) >= 0);
     const measured = all.some((w, i) => i > 0 && Object.hasOwn(UNITS, w) && (Object.hasOwn(NUMBERS, all[i - 1]) || /^\d+$/.test(all[i - 1])));

@@ -11,6 +11,8 @@ const BASE: Record<string, [string, number]> = { g: ["g", 1], kg: ["g", 1000], m
 
 /** Packs needed for a spoken amount, rounded up. Null when the unit makes no sense for the product. */
 export function packsFor(id: string, amount: number, unit: Change["unit"]): number | null {
+  // "Chaar nimbu" is four lemons, which is one pack of four.
+  if (!unit && P[id].ut === "pieces" && P[id].u > 1) return Math.ceil(amount / P[id].u);
   if (!unit || unit === "pack") return Math.ceil(amount);
   const [have, haveSize] = BASE[P[id].ut];
   const [want, wantSize] = BASE[unit];

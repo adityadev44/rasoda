@@ -1,15 +1,17 @@
 STATE: DONE
-NEXT: Nothing left for an agent. The owner's phone test is below: two boxes in STORIES.md (C3 and D1) wait for it
+NEXT: Nothing left for an agent. The real voice and phone test in VOICES.md needs people: two boxes in STORIES.md (C3 and D1) wait for it
 
 *Any agent should be able to carry on from this file alone. Keep it short and true.*
 
 ## Live link
-https://rasoda-olive.vercel.app opens without signing in. Every push to `main` deploys. `SARVAM_API_KEY`, `REDIS_URL`, `DAILY_AI_CAP` and `RATE_LIMIT_SALT` are in `.env.local` and Vercel Production. Keep paid test calls few: the credit is small.
+https://rasoda-olive.vercel.app opens without signing in. Every push to `main` deploys. `SARVAM_API_KEY`, `REDIS_URL`, `DATABASE_URL`, `DAILY_AI_CAP` and `RATE_LIMIT_SALT` are in `.env.local` and Vercel Production. Keep paid test calls few: the credit is small.
 
 ## What works
 - **Kokilaben, `/`:** the finished cart, one-tap order, changes by voice or typing, Not now, the dal rule, next week's silent order, Undo, and "How AI made this order".
 - **Rashi, `/cook`:** she talks, sees pictures, hears her list, and hears what happened.
-- **Two phones** with one code, and `/both` on a laptop.
+- **Two phones**, linked from the Menu with a private link, and `/both` on a laptop.
+- **A home that stays:** cart, rules and orders are in Postgres on Railway. She can clear her browser and open her link.
+- **The store:** 100 products, stock that runs out, delivery, past orders, order again. It is simulated.
 - **When something fails:** no key, no network, no Redis, a busy server, a refused microphone, silence and noise each give the PRD's answer.
 
 ## What doesn't, or isn't known
@@ -28,13 +30,7 @@ None. If a live run fails with a missing "sent" or a missing order, read the nex
 None.
 
 ## Needs the owner
-**The 5-minute phone test.** Use an iPhone and an Android phone, with the sound on.
-1. On the iPhone, open the live link. Tap the mic, allow it, and say "Paneer hata do, dahi daal do". The button should say Order ₹215.
-2. Tap Order, then "Yes, send it", then "See next week". Dal should be on its way, with nothing to tap but Undo.
-3. Make up a code of 16 or more letters and numbers. Open `/cook?h=CODE` on the iPhone and `/?h=CODE` on the Android phone.
-4. On the iPhone, tap the big mic and say "Dal khatam. Paneer bhi, chhe log hain." It should show two pictures and **say the list aloud**. Wait 5 seconds.
-5. The Android phone should show the list within 5 seconds. Tap Order. The iPhone should turn green and say it is coming.
-6. Swap the phones and do steps 3 to 5 again. If anything is silent or stuck, note the phone and the step.
+**Real voices and real phones.** Follow [`VOICES.md`](VOICES.md): 30 recordings from real people, then an iPhone and an Android phone together. No agent can do this part.
 
 ## Choices made
 - The build started with no AI key. A `SARVAM_API_KEY` was added at 22:31 on 27 December, so Sarvam now does hearing, understanding and speaking. The browser and the matcher are the fallback.
@@ -56,11 +52,23 @@ None.
 - A second list adds to one that isn't ordered yet. Asking for the same thing twice is one line, and the bigger amount wins. The example note makes way for the first real list.
 - A code that can't work shows "This link doesn't work". Lists wait 14 days for a phone that is off.
 
+- Her screen is saved whole, as one record, and products stay in code because they carry the drawings. Orders, stock and links have tables of their own.
+- Stock belongs to each home and fills up every morning in India, so one visitor can't empty another's shelves.
+- Only the open cart's words are saved with a home. No history of what was said is kept.
+- An amount said once goes to the item it was said with. The AI sometimes gave "two kilos of rice" to the bread too.
+- Eggs, hing and cheese are left out on purpose, so "We don't have eggs yet." can be seen.
+- The app logs in to Postgres with a role that can't change tables. The connection is encrypted, but Railway's certificate is its own, so it isn't verified.
+
 ## Design changes
-None. Keep it that way.
+Asked for by the owner on 28 December 2026. The design checks pass unchanged.
+- `KokilabenView.tsx`: "Start over" in the header is now "Menu", except on `/both`, and it opens the sheets in `src/live/HomeSheet.tsx`. Three small edits: the word, what it does, and a place for the sheet.
+- A sold-out product's button says "Out of stock" in grey.
+- After "on the way", the same card says "delivered", and Rashi sees a tick.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Proper app, steps 4 and 5, Claude Code: 100 products, longest name wins, sheets take the keyboard focus, and the real voice test kit. Checked: 232 unit tests, 58 local browser checks, `check-ai.mjs` all right, 32 of 32 new product phrases and 29 of the 30 lines in VOICES.md typed to the real AI (the last one's name was then added). Not checked: real voices and real phones.
+- Proper app, steps 2 and 3, Claude Code: homes, orders and stock in Postgres, Rashi's private link, past orders, delivery. Checked: 222 unit tests, all local browser checks against a throwaway database.
 - Proper app, step 1, Claude Code: a bad link never says sent, lists add up, Rashi hears what isn't sold. Checked: 206 unit tests, 50 local browser checks.
 - Owner's fixes, Claude Code: (1) code checks every AI pick against the product's names, (2) "We don't have eggs yet.", (3) Rashi's first note was really read once by Sarvam, and the sheet shows the models and ₹0.04, (4) a number of people sets the amount. Checked: 198 unit tests, build, all local browser checks, `check-ai.mjs`, 12 clips still 11 right. Odd: the AI used to leave out unsold items, and once dropped the milk said with them. Fixed in the prompt. Its answers vary between calls, so the first push missed "Add a dozen eggs please" on the live site. Code now fills any gap. Asking the AI to list items first was tried and dropped, because it broke tomatoes. For four people it also returned an amount of 4, which code now ignores.
 - F2, Claude Code: the full live run passed, 46 of 46 in one run, real AI voice included, with no app or test changes. It took three full tries: the first had 3 failures and the second stopped at 1. Those failures are the dead connections described under "Browser checks pending". Checked: `npm run check`, Vercel's request log around the failures (no server errors), and 25 repeats of Rashi's send (all sent, one after 23 s).

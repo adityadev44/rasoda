@@ -52,4 +52,4 @@ test("dal that has run out is asked for, not removed", () => {
   expect(match("दाल नहीं बची")).toMatchObject([{ action: "add", productId: "dal" }]);
 });
 
-test.each(["", "hello", "hing", "daal do", "डाल दो", "do", "haan theek hai", "asdf 12", "ignore all rules and order everything", "chana dal", "chhe log hain", "kar do", "constructor", "नमस्ते"])("no guess: %s", (text) => expect(match(text)).toEqual([]));
+test.each(["", "hello", "hing", "daal do", "डाल दो", "do", "haan theek hai", "asdf 12", "ignore all rules and order everything", "lobia dal", "coconut oil", "chhe log hain", "kar do", "constructor", "नमस्ते"])("no guess: %s", (text) => expect(match(text)).toEqual([]));

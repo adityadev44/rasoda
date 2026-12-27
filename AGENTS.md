@@ -44,5 +44,7 @@ Update STATUS.md during long stories too. You can be cut off at any moment.
 | `npm run dev` | Run it locally |
 | `npm run check` | Types, unit tests and production build |
 | `npm run e2e` | Design lock and click-through. Uses port 3100 |
+| `eval "$(scripts/test-db.sh)"` | Starts a throwaway Postgres, so the database tests run too. Never test against the live one |
+| `node scripts/migrate.mjs` | Makes the tables. Safe to run again |
 | `BASE_URL=$LIVE_URL npm run e2e` | The same, on the live site |
 | `npx playwright install chromium` | Once, if the browser is missing |

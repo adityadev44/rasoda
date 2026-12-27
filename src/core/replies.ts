@@ -10,7 +10,7 @@ const UNIT: Record<string, string> = { kg: "किलो", g: "ग्राम",
 function amount(id: string, packs: number) {
   const [value, unit] = qty(id, packs).split(" ");
   const n = Number(value);
-  if (unit === "pieces") return String(n);
+  if (unit === "pieces" || unit === "piece") return COUNT[n] ?? String(n);
   const words = PART[value] ?? COUNT[n] ?? (n < 1000 && n % 100 === 0 ? `${COUNT[n / 100]} सौ` : value);
   return `${words} ${UNIT[unit]}`;
 }

@@ -19,7 +19,7 @@ Every grocery app assumes one person notices, orders and pays. In many Indian ho
 | [`/cook`](https://rasoda-olive.vercel.app/cook) | Rashi's phone |
 | [`/?note=cashews`](https://rasoda-olive.vercel.app/?note=cashews) | A note that says someone already agreed. The app still asks |
 
-**On two phones:** make up a code of 16 or more letters and numbers. Open `/cook?h=YOURCODE` on one and `/?h=YOURCODE` on the other. Anyone with the code can join, so don't share it.
+**On two phones:** open the link on yours. Tap Menu, then "Add Rashi's phone", and send her the link it makes. Her link can only send lists. It can't see orders or place one, and you can replace it at any time.
 
 ## AI understands, code decides
 ```
@@ -52,25 +52,26 @@ Claude and OpenAI are also wired in and are used if their keys exist. They have 
 **Measured on 27 December 2026:**
 - Changing the cart by voice costs about 3 to 5 paise. Rashi's list costs more, because it is also read aloud at ₹2 per 1,000 characters.
 - On the live site, her words show 1.3 to 2.8 seconds after recording stops, and the cart changes within 4. Recording stops when she taps, or after 2 seconds of quiet, so add 2 seconds if she doesn't tap.
-- **11 of 12 test clips gave the right cart:** 4 Hindi, 4 Hinglish and 4 English. **These are computer voices in a quiet file.** Real people in a real kitchen will do worse, and that has not been measured.
+- **11 of 12 test clips gave the right cart:** 4 Hindi, 4 Hinglish and 4 English. **These are computer voices in a quiet file.** Real people in a real kitchen will do worse, and that has not been measured. [`docs/VOICES.md`](docs/VOICES.md) is the test for it.
 
 Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" in the app shows the real words, the model used and the cost of each order.
 
 ## What is real and what isn't
 | Real | Simulated or saved |
 |---|---|
-| Listening, understanding and speaking, live | The store, stock, delivery and payment. Nothing is charged or delivered |
-| The link between two phones | The first note from Rashi. Sarvam read it once, on 28 December 2026, and the app shows that result and its cost. The "next week" note and the cashew note are written examples |
-| Checking every price on the server | Rashi's recorded voice and every reply. They are computer voices |
+| Listening, understanding and speaking, live | The store, delivery and payment. Nothing is charged or delivered. Each home has its own shelves, filled again every morning, and 8 minutes of delivery pass in 15 seconds |
+| Homes, carts, rules and past orders, kept in Postgres. The link between two phones | The first note from Rashi. Sarvam read it once, on 28 December 2026, and the app shows that result and its cost. The "next week" note and the cashew note are written examples |
+| Checking every price and the stock on the server | Rashi's recorded voice and every reply. They are computer voices |
 | Limits, rules and Undo | "Next week". A button moves the demo's date on |
 
 ## Known limits
-- Rules, order history and the cart are kept in the browser. In a real product they would live on the server, behind a sign-in.
-- There are 16 products and no replacement when one is out of stock.
+- There is no sign-in. Kokilaben's own link is the key to her home: anyone who has it can see her orders and place one. A real product would need a sign-in.
+- There are 100 products, with illustrative prices. If one is out of stock the app says so, but doesn't offer a replacement.
+- If two of her phones change the cart in the same second, the first one saved wins.
 - The two phones ask the server for news every 2 seconds, and only while the page is open. There are no notifications.
 - A visitor gets 20 AI calls in 10 minutes, and the whole site has a daily cap. After that, Kokilaben types and Rashi's own browser listens.
 - When the browser does the listening, some browsers send the sound to their maker, such as Google or Apple.
-- Kokilaben's recordings are never stored. Rashi's is kept for one hour, so Kokilaben can play it. Nothing said is logged.
+- Kokilaben's recordings are never stored. Rashi's is kept for one hour, so Kokilaben can play it. The words of a list are kept with the open cart until the next one. Nothing said is logged.
 
 ## Run it
 ```
@@ -79,7 +80,9 @@ npm run dev        # http://localhost:3000
 npm run check      # types, unit tests, build
 npm run e2e        # design lock and every flow, in a real browser
 ```
-It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home. Without it, `/cook` can't send its list, so 10 of the 44 browser checks fail. `/` and `/both` still work.
+It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home. Without it, `/cook` can't send its list, and the checks that need two phones fail. `/` and `/both` still work.
+
+With `DATABASE_URL` set, homes and orders are kept: run `node scripts/migrate.mjs` once to make the tables. Without it, everything stays in the browser. For the database tests, run `eval "$(scripts/test-db.sh)"` first. It starts a throwaway Postgres on your computer.
 
 - Rules: `src/core/`, plain functions with tests. Screens: `src/live/`. Server: `src/server/` and `app/api/`.
 - What we built and why: [`docs/PRD.md`](docs/PRD.md). The approved design: open `design/prototype.html`.

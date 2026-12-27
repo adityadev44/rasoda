@@ -1,5 +1,5 @@
 /* What code knows about each product besides its look: words for it, stock, and this home's habits. */
-import { P } from "./catalogue";
+import { P, SHELF } from "./catalogue";
 
 export type ProductMore = { aliases: string[]; stock: number; perPersonGrams?: number };
 
@@ -19,8 +19,10 @@ export const MORE: Record<string, ProductMore> = {
   oil: { stock: 40, aliases: ["oil", "tel", "sunflower oil", "तेल"] },
   tea: { stock: 40, aliases: ["tea", "chai", "chai patti", "चाय", "चाय पत्ती"] },
   biscuit: { stock: 40, aliases: ["biscuit", "biscuits", "बिस्कुट", "बिस्किट"] },
-  dish: { stock: 40, aliases: ["dishwash", "dish wash", "dishwash liquid", "dish soap", "bartan sabun", "bartan ka sabun", "बर्तन साबुन", "बर्तन का साबुन"] },
+  dish: { stock: 40, aliases: ["dishwash", "dish wash", "dishwash liquid", "dish soap", "bartan sabun", "bartan ka sabun", "बर्तन साबुन", "बर्तन का साबुन", "bartan dhone ka sabun", "bartan dhone wala sabun", "बर्तन धोने का साबुन", "बर्तन धोने वाला साबुन"] },
 };
+
+Object.assign(MORE, SHELF);
 
 export const MAX_PACKS = 10;
 export const known = (id: string) => Object.hasOwn(P, id);

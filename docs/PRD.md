@@ -10,7 +10,7 @@
 | `design/screens/` | A picture of every screen |
 | `src/ui/` | The approved screens as React. Do not restyle, reword or reorder them |
 | `src/prototype/` | The prototype's logic. It shows exactly how each tap behaves. The live app replaces it |
-| `src/core/catalogue.ts` | The 16 products, prices and drawn icons |
+| `src/core/catalogue.ts` | The first 16 products, prices and drawn icons. `shelf.ts` has 84 more |
 | `e2e/design.spec.ts` | The design lock. It fails if a live screen stops matching the prototype |
 
 If this document and the prototype disagree about how something looks, reads or responds to a tap, the prototype wins. This document wins on what happens behind the screen.
@@ -222,10 +222,11 @@ In production this would be a voice note to the store's WhatsApp number, not a n
 
 ### 5.9 Linking the two screens
 
-Visitors never see this. It adds nothing to any screen.
+**Changed on 28 December 2026.** "Start over" is now "Menu". It opens a sheet in the same look as "How AI made this order", with Add Rashi's phone, Past orders, Open on another phone, and Start over.
 
 - **`/`** is Kokilaben. This is the link people get. It starts with Rashi's first note already in.
-- **`/?h=CODE`** and **`/cook?h=CODE`** belong to the same home. A presenter opens them on two phones.
+- **`/?h=CODE`** and **`/cook?h=CODE`** belong to the same home. This still works. The Menu gives Rashi a link of her own instead, `/cook?h=r-…`. It is random, can only send lists and hear answers, and stops working when Kokilaben makes a new one.
+- Once Rashi opens her link, the example note goes away and this is a real home. "See next week" is only for the example.
 - **`/both`** shows both screens side by side in one browser, linked, exactly like the prototype's first screen.
 - A code is 6 to 20 characters: a to z, 0 to 9 and hyphen. Without `h`, `/` makes a random code and keeps it on that device.
 
@@ -318,7 +319,9 @@ Reopening the page returns to the same place, with the same order. Nothing is ch
 - [ ] If an order mixes Always items with others, the whole order waits on one card.
 
 **N7. A store I recognise.** As Kokilaben, I want the rest to feel like a normal grocery app.
-- [ ] 16 products with search and add. Everything goes into the one cart.
+- [ ] 100 products with search and add, in English, Hindi and Hinglish. Everything goes into the one cart.
+- [ ] Stock goes down with each order and comes back with Undo. If something is sold out, both phones say so.
+- [ ] An order is placed, packed, on the way, then delivered. Past orders can be ordered again.
 - [ ] The card says "Demo store. Nothing is charged."
 
 **N8. See why.** As Kokilaben, I want to check how it decided.
@@ -381,7 +384,7 @@ Reopening the page returns to the same place, with the same order. Nothing is ch
 - **No chatbot.** The card is the conversation.
 - **No predicted orders.** One wrong guess puts unwanted food at the door.
 - **No setup or settings page.** Rules are made and removed where they matter.
-- **No second cart, checkout page, accounts, payments or delivery.**
+- **No second cart, checkout page, accounts or payments.** Delivery is simulated.
 - **No real store's name, logo or look.**
 - **No language claims we haven't tested.** Test Hindi, Hinglish and English. List only what passes.
 
@@ -404,14 +407,17 @@ decide()      code   send it, or ask Kokilaben
 /api/speak    says the list and the answer
 ```
 
-**Stack:** Next.js (App Router), TypeScript, React, Zod, Vitest, Playwright, on Vercel. Redis on Railway. Styles are the prototype's own inline styles. Do not add Tailwind or a component library.
+**Stack:** Next.js (App Router), TypeScript, React, Zod, Vitest, Playwright, on Vercel. Redis and Postgres on Railway. Styles are the prototype's own inline styles. Do not add Tailwind or a component library.
 
 **Where state lives**
 - `src/core/home.ts` is one pure reducer: `next(state, event) => state`. Every tap, AI result and message is an event. No screen changes state any other way.
 - The browser saves the state after every event and loads it on open. A version number clears old shapes.
+- `src/live/keep.ts` also saves it to Postgres within a second, so another phone or a cleared browser opens the same home. Each save names the version it changed. If another phone saved first, the newer screen is used.
+- Postgres also keeps orders, today's stock for each home, and Rashi's links. `db/schema.sql` has the tables. Placing an order and taking its stock is one step, so two taps can't sell the last pack twice.
+- Without Postgres, the app works from the browser alone. Only Rashi's own link, past orders and stock stop.
 - Redis carries messages between two phones and counts usage. It is never needed to use Kokilaben's screen.
 
-*In production, rules and orders would live on the server. Say this in the README.*
+*There is no sign-in. In production there would be. Say this in the README.*
 
 **Time:** the date on screen is today's real date in India, plus 7 days for each "See next week".
 
@@ -424,14 +430,18 @@ All bodies are checked with Zod. All money in the app is whole rupees. AI cost i
 | `GET /api/voice` | | `{hear, speak}`, each `"server"` or `"browser"` |
 | `POST /api/transcribe` | Form data: `audio` (max 2 MB) | `{text, seconds, costPaise}` |
 | `POST /api/interpret` | `{text, cart: [{productId, packs}], from: "owner" or "cook"}`, text max 300 characters | `{changes, source: "ai" or "matcher", model, costPaise}` |
-| `POST /api/order` | `{id, home, lines: [{productId, packs}], expectedTotal}` | `{order: {id, lines, total, placedAt, etaMinutes: 8}}`, or 409 with `{lines, total}` |
+| `POST /api/order` | `{id, home, lines: [{productId, packs}], expectedTotal}` | `{order: {id, lines, total, placedAt, etaMinutes: 8}}`, or 409 with `{lines, total, left?}`. `left` is what remains of anything short |
+| `DELETE /api/order` | `{id, home}` | `{ok}`. Undo. Puts the stock back |
+| `GET`, `PUT`, `DELETE /api/state/CODE` | `{state, rev}` for PUT | `{state, rev, left}`, `{rev}`, or 409 with the newer `{state, rev}`. DELETE clears past orders |
+| `GET`, `POST /api/link/CODE` | `{replace}` for POST | `{link, opened}` |
+| `GET /api/orders/CODE` | | `{orders}`, the newest 30 |
 | `POST /api/speak` | `{lines: [{productId, packs}]}` or `{reply, gone: [productId]}` | MP3. Text is built on the server, so no one can make it say anything else |
 | `POST /api/home/CODE` | `{to: "owner" or "cook", message}` | `{seq}` |
 | `GET /api/home/CODE?to=cook&after=SEQ` | | `{messages, seq}`. Asked every 2 seconds while the page is visible |
 
-- Failures return `{error}`: `empty`, `too_long`, `limit`, `busy` or `bad_request`, with a matching status. Never a stack trace.
+- Failures return `{error}`: `empty`, `too_long`, `limit`, `busy`, `ended` (a replaced link) or `bad_request`, with a matching status. Never a stack trace.
 - Messages last 14 days. Rashi's recording lasts 1 hour. If Redis is down, `/api/home` returns 503 and the screens carry on.
-- `/api/order` keeps the order under its id for 24 hours, so a repeat returns the same order. Without Redis it still prices and answers.
+- `/api/order` returns the same order if it is sent twice. Without Postgres it is kept in Redis for 24 hours. Without either it still prices and answers.
 
 ### Which model does what
 
@@ -553,7 +563,7 @@ Aliases need both scripts: "dal", "daal", "दाल", "toor", "arhar".
 
 - Checks: 170 + (3 x 95) = **455**. 170 + 45 = **215**. 4 x 475 = **1,900**.
 - Prices are illustrative. No product brands are shown. Delivery is free, so the total is the sum of the items.
-- All 16 products, with prices, are in `src/core/catalogue.ts`.
+- The design's 16 products are in `src/core/catalogue.ts`. The other 84 are in `src/core/shelf.ts`.
 
 ### Replies Rashi hears
 

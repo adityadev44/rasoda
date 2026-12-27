@@ -4,9 +4,11 @@
 import { useEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { P, cap, list, qty, rs } from "@/core/catalogue";
 import { addDays, indiaDay, longDay } from "@/core/dates";
-import { MISSED, WORKING, cartTotal, fresh, live, load, next, phrase, price, save, type Event, type Home, type Told } from "@/core/home";
+import { MISSED, WORKING, cartTotal, fresh, live, load, next, phrase, price, room, save, type Event, type Home, type Told } from "@/core/home";
 import type { ToOwner } from "@/core/messages";
 import { ARRIVES } from "@/core/stage";
+import { plain } from "@/core/matcher";
+import { MORE } from "@/core/products";
 import { NOTES, replySounds, spokenReply } from "@/core/replies";
 import { KokilabenView } from "@/ui/KokilabenView";
 import { HomeSheet } from "./HomeSheet";
@@ -130,6 +132,19 @@ export function KokilabenLive(props: OwnerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coming]);
 
+  // An open sheet takes the focus, so the next Tab is inside it and not in the store behind it. Closing gives it back.
+  const sheet = !ready ? "" : s.why ? "why" : s.sheet;
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!sheet) { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); opener.current = null; return; }
+    const box = document.querySelector<HTMLElement>('[role="dialog"], section[aria-label="Why"]');
+    if (!box) return;
+    if (!opener.current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) opener.current = document.activeElement;
+    box.tabIndex = -1;
+    box.style.outline = "none";
+    box.focus({ preventScroll: true });
+  }, [sheet]);
+
   // Undo also cancels the order in the store. It keeps trying until that is done.
   const undone = ready ? s.toCancel : "";
   useEffect(() => {
@@ -233,8 +248,8 @@ export function KokilabenLive(props: OwnerProps) {
     const now = live(v), names = v.placed.map((l) => P[l.productId].s);
     const gone = v.orig.filter((o) => !v.placed.some((l) => l.productId === o.productId)).map((o) => o.productId);
     const dal = v.placed.find((l) => l.productId === "dal");
-    const q = v.query.trim().toLowerCase();
-    const found = Object.keys(P).filter((id) => !q || P[id].n.toLowerCase().includes(q) || P[id].s.includes(q));
+    const q = plain(v.query.trim());
+    const found = Object.keys(P).filter((id) => !q || P[id].n.toLowerCase().includes(q) || P[id].s.includes(q) || MORE[id].aliases.some((a) => plain(a).startsWith(q)));
     const words = phrase(v), sent = v.note?.text ?? "", example = Object.entries(NOTES).find(([, n]) => v.note?.how === "saved" && n.quote === sent);
     const tall = (i: number) => (loud === null ? 7 + Math.round(13 * Math.abs(Math.sin(beat * 0.9 + i * 1.3 + 0.8))) : 7 + Math.round(13 * Math.min(1, loud * (0.7 + 0.5 * Math.abs(Math.sin(beat * 0.9 + i * 1.3))))));
     return {
@@ -302,11 +317,11 @@ export function KokilabenLive(props: OwnerProps) {
       storeMicStyle: `flex:none;width:50px;height:50px;border:0;border-radius:14px;background:${blue};display:grid;place-items:center;cursor:pointer`,
       storeMicText: v.msg && !v.listening ? (v.msg === MISSED ? `${v.msg} “${words}”` : v.msg) : v.listening ? "Listening. Tap when you finish." : v.heard ? "You said “" + v.heard + "”" : "Or tap the mic and say what you need: “" + words + "”",
       products: found.map((id) => {
-        const n = card ? (now.find((l) => l.productId === id)?.packs ?? 0) : 0;
+        const n = card ? (now.find((l) => l.productId === id)?.packs ?? 0) : 0, none = !n && room(v, id) < 1;
         return {
           n: P[id].n, pk: P[id].pk, price: rs(price(v, id)), art: P[id].art, add: () => { unlock(); go({ type: "add", id }); },
-          addText: n ? n + " in cart" : "Add", addLabel: n ? `${P[id].n}, ${n} in cart. Add one more` : `Add ${P[id].n}`,
-          addStyle: `min-height:44px;min-width:64px;padding:0 10px;border-radius:12px;font:inherit;font-size:${n ? 14 : 16}px;font-weight:700;white-space:nowrap;cursor:pointer;border:1.5px solid ${blue};background:${n ? blue : "#fff"};color:${n ? "#fff" : blue}`,
+          addText: none ? "Out of stock" : n ? n + " in cart" : "Add", addLabel: none ? `${P[id].n}, out of stock` : n ? `${P[id].n}, ${n} in cart. Add one more` : `Add ${P[id].n}`,
+          addStyle: `min-height:44px;min-width:64px;padding:0 10px;border-radius:12px;font:inherit;font-size:${n || none ? 14 : 16}px;font-weight:700;white-space:nowrap;cursor:pointer;border:1.5px solid ${none ? "#C9CCD6" : blue};background:${n ? blue : "#fff"};color:${none ? "#565B6B" : n ? "#fff" : blue}`,
         };
       }),
     };
