@@ -1,20 +1,24 @@
 STATE: BUILDING
-NEXT: F2: final check
+NEXT: F2: the live site must pass `BASE_URL=$LIVE_URL npm run e2e` in one full run. The last run had 7 failures, see the log
 
 *Any agent should be able to carry on from this file alone. Keep it short and true.*
 
-## Done before you started
-- The approved screens run as React at `/`, `/cook` and `/both`, with simulated voice and orders.
-- `npm run check` and all 9 design checks pass.
-- Live link: https://rasoda-olive.vercel.app (opens without signing in). Every push to `main` deploys.
-- Redis on Railway answers at its public address. `REDIS_URL`, `DAILY_AI_CAP` and `RATE_LIMIT_SALT` are in `.env.local` and Vercel Production.
+## Live link
+https://rasoda-olive.vercel.app opens without signing in. Every push to `main` deploys. `SARVAM_API_KEY`, `REDIS_URL`, `DAILY_AI_CAP` and `RATE_LIMIT_SALT` are in `.env.local` and Vercel Production. Keep paid test calls few: the credit is small.
 
-## Speech key added: do this before E1
-`SARVAM_API_KEY` is now in `.env.local` and Vercel Production. `node scripts/check-ai.mjs` passes for all three jobs. Still to do, now that there is a key:
-- [x] A1 and A2: the boxes marked "with a speech key" or "with a text key". Run `node scripts/make-audio.mjs`, and commit `public/audio/` and `e2e/audio/`.
-- [x] `docs/AI.md`: real speeds and measured cost.
-- [x] After the next deploy, `/api/voice` on the live site says "server" for both. Then test the live site with real voice (E1).
-- Keep paid test calls few: the credit is small.
+## What works
+- **Kokilaben, `/`:** the finished cart, one-tap order, changes by voice or typing, Not now, the dal rule, next week's silent order, Undo, and "How AI made this order".
+- **Rashi, `/cook`:** she talks, sees pictures, hears her list, and hears what happened.
+- **Two phones** with one code, and `/both` on a laptop.
+- **When something fails:** no key, no network, no Redis, a busy server, a refused microphone, silence and noise each give the PRD's answer.
+
+## What doesn't, or isn't known
+- **No real phone has been tried.** Everything was checked in Chrome on a laptop. iPhone recording (MP4) and iPhone sound are built but unproven, so two boxes in STORIES.md (C3 and D1) stay open.
+- **No real voice has been tried.** All 12 test clips are computer voices. 11 gave the right cart.
+- **Slower than the PRD if she doesn't tap to finish.** Her words take 3.3 to 4.8 s after she stops, against a target of 2.5. The cart takes 4.6 to 5.6 s, against 5. The 2 seconds of quiet is most of it. See `docs/AI.md`.
+- **Claude and OpenAI** are wired in but have never been called, because there is no key.
+- **Without Redis,** `/cook` on its own can't send a list. `/` and `/both` still work.
+- **PRD section 15 needs people:** a stranger ordering without help, and changing the cart by voice on the first try.
 
 ## Browser checks pending
 None.
@@ -23,7 +27,13 @@ None.
 None.
 
 ## Needs the owner
-- Voice needs a real phone test, on an iPhone and an Android phone: recording, and Rashi's phone speaking aloud. A robot can't do either.
+**The 5-minute phone test.** Use an iPhone and an Android phone, with the sound on.
+1. On the iPhone, open the live link. Tap the mic, allow it, and say "Paneer hata do, dahi daal do". The button should say Order ₹215.
+2. Tap Order, then "Yes, send it", then "See next week". Dal should be on its way, with nothing to tap but Undo.
+3. Make up a code of 16 or more letters and numbers. Open `/cook?h=CODE` on the iPhone and `/?h=CODE` on the Android phone.
+4. On the iPhone, tap the big mic and say "Dal khatam. Paneer bhi, chhe log hain." It should show two pictures and **say the list aloud**. Wait 5 seconds.
+5. The Android phone should show the list within 5 seconds. Tap Order. The iPhone should turn green and say it is coming.
+6. Swap the phones and do steps 3 to 5 again. If anything is silent or stuck, note the phone and the step.
 
 ## Choices made
 - The build started with no AI key. A `SARVAM_API_KEY` was added at 22:31 on 27 December, so Sarvam now does hearing, understanding and speaking. The browser and the matcher are the fallback.
@@ -45,6 +55,7 @@ None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- F2, Claude Code: a fresh clone passes `npm ci`, check and all 44 browser checks once `.env.local` is in place (10 need Redis). Live voice passes. In the full live run 39 passed and 7 failed: the six width checks in `break.spec.ts` and the date check in `flows.spec.ts`.
 - E1, Claude Code: a robot orders on the live site by voice, on one phone and on two, with the real AI. Checked: three runs in a row, seven times each for five speeds in docs/AI.md, first card in about half a second on slowed-down 4G. Odd: if she doesn't tap to finish, her words miss the PRD's 2.5 s target, because the 2 s of quiet counts.
 - E2 and F1, Claude Code: broke it on purpose, and wrote the README. Checked: 139 unit tests, 44 local browser checks, silence and noise with the real AI, a wrong key, no Redis, six widths, keyboard only, keys not in the build. Fixed: a reply held while Rashi talks now waits until she has seen "say it again"; if the server is busy, her phone's own listening takes the next try; an unclear word is no longer turned into the nearest item.
 - D1 to D3, A1 and A2, Claude Code: Rashi's screen, two phones with one code, and `/both` are live. The new Sarvam key hears, understands and speaks. 25 fixed sounds and 3 test clips made. Checked: 139 unit tests, 9 design checks, 24 flow checks (two real browsers through the real Redis), `check-ai.mjs` all right. Odd: the AI first read "aloo khatam" as remove. Fixed in the prompt.

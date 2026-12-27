@@ -79,7 +79,7 @@ npm run dev        # http://localhost:3000
 npm run check      # types, unit tests, build
 npm run e2e        # design lock and every flow, in a real browser
 ```
-It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home.
+It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home. Without it, `/cook` can't send its list, so 10 of the 44 browser checks fail. `/` and `/both` still work.
 
 - Rules: `src/core/`, plain functions with tests. Screens: `src/live/`. Server: `src/server/` and `app/api/`.
 - What we built and why: [`docs/PRD.md`](docs/PRD.md). The approved design: open `design/prototype.html`.

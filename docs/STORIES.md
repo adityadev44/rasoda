@@ -26,7 +26,7 @@ If the docs and the API disagree, trust the API. **No key is not a blocker.** Go
 
 ### A2. Sounds
 PRD: 10, "Replies Rashi hears".
-- [ ] One `say()` function plays every reply: a file if there is one, `/api/speak` if a speech key exists, the browser's Hindi voice if not.
+- [x] One `say()` function plays every reply: a file if there is one, `/api/speak` if a speech key exists, the browser's Hindi voice if not.
 - [x] With a speech key only: `node scripts/make-audio.mjs` makes the fixed replies and notes in `public/audio/`, and the test clips in `e2e/audio/` as 16 kHz mono WAV.
 
 ---
@@ -139,8 +139,8 @@ PRD: 5.8 and 5.9.
 - [x] Honest about what is simulated: the store, delivery, payment, the first note and the computer voices.
 
 ### F2. Final check
-- [ ] Start from a fresh clone: `npm ci`, `npm run check`, `npm run e2e`.
+- [x] Start from a fresh clone: `npm ci`, `npm run check`, `npm run e2e`.
 - [ ] `BASE_URL=$LIVE_URL npm run e2e` passes, live voice included.
-- [ ] Re-read PRD sections 5, 7 and 15. Fix or list every gap.
-- [ ] STATUS.md has the live link, what works, what doesn't, and a 5-minute phone test for the owner.
+- [x] Re-read PRD sections 5, 7 and 15. Fix or list every gap.
+- [x] STATUS.md has the live link, what works, what doesn't, and a 5-minute phone test for the owner.
 - [ ] Only then write `STATE: DONE` on the first line of STATUS.md.
