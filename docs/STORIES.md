@@ -10,9 +10,9 @@ Work top to bottom. Each story leaves the live site working. Tick a box only aft
 
 ### A0. Connect everything
 Skip what is already done. If a sign-in is missing, write it under "Needs the owner" and carry on. Nothing in B depends on it.
-- [ ] Public GitHub repo with `main` pushed. Vercel project connected to it, so every push deploys. The live link opens without signing in.
-- [ ] Railway Redis, with its PUBLIC address in `.env.local` and Vercel.
-- [ ] `.env.local` has every key the owner allowed. Vercel Production has the same, except `LIVE_URL`.
+- [x] Public GitHub repo with `main` pushed. Vercel project connected to it, so every push deploys. The live link opens without signing in.
+- [x] Railway Redis, with its PUBLIC address in `.env.local` and Vercel.
+- [x] `.env.local` has every key the owner allowed. Vercel Production has the same, except `LIVE_URL`.
 
 ### A1. Test the AI that is really there
 PRD: 10, "Which model does what".
