@@ -24,7 +24,7 @@ https://rasoda-olive.vercel.app opens without signing in. Every push to `main` d
 
 ## Browser checks pending
 None. If a live run fails with a missing "sent" or a missing order, read the next line first.
-- **From the build laptop, open connections to the live site sometimes go dead for 10 to 20 s**, every few minutes at worst. The cause is not known. It is on the way to the site, not in the app: those requests never appear in Vercel's log, plain static files stall too, and `nextjs.org` doesn't. The app tries again and never says "sent" early, but the tests wait only 10 s. Run again with nothing else running, `--workers=1 --max-failures=1`. The paid tests come last, so a failed run costs little.
+- **From the build laptop, open connections to the live site sometimes go dead for 10 to 20 s**, every few minutes at worst. The cause is not known. It is on the way to the site, not in the app: measured on 28 December, four separate long-lived connections froze in the same second for 16 s, one of them only fetching a sound file, while two other sites and brand new connections were fine. Also, those requests never appear in Vercel's log, plain static files stall too, and `nextjs.org` doesn't. The app tries again and never says "sent" early, but the tests wait only 10 s. Run again with nothing else running, `--workers=1 --max-failures=1`. The paid tests come last, so a failed run costs little.
 
 ## Blocked
 None.
@@ -67,7 +67,7 @@ Asked for by the owner on 28 December 2026. The design checks pass unchanged.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
-- Proper app, live check, Claude Code: found on the live site: a refresh while a save was on its way brought back the older screen and lost the last tap. Each save now says which page made it, so a page knows its own. Checked: a new browser test that fails without the fix.
+- Proper app, live check, Claude Code: found on the live site: a refresh while a save was on its way brought back the older screen and lost the last tap. Each copy now remembers which saves it already contains, so an older one never comes back. Checked: a browser test that failed without the fix, and unit tests with answers lost over several refreshes.
 - Proper app, steps 4 and 5, Claude Code: 100 products, longest name wins, sheets take the keyboard focus, and the real voice test kit. Checked: 232 unit tests, 58 local browser checks, `check-ai.mjs` all right, 32 of 32 new product phrases and 29 of the 30 lines in VOICES.md typed to the real AI (the last one's name was then added). Not checked: real voices and real phones.
 - Proper app, steps 2 and 3, Claude Code: homes, orders and stock in Postgres, Rashi's private link, past orders, delivery. Checked: 222 unit tests, all local browser checks against a throwaway database.
 - Proper app, step 1, Claude Code: a bad link never says sent, lists add up, Rashi hears what isn't sold. Checked: 206 unit tests, 50 local browser checks.

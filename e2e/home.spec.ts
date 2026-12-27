@@ -116,11 +116,20 @@ test("a refresh in the middle of a slow save loses nothing", async ({ browser })
   await one.waitForTimeout(100);
   await one.unroute("**/api/state/*");
   await one.reload();
-  await one.waitForTimeout(2500);
   await sees(one, "Order ₹616");
+  // Again, with two refreshes before anything is answered.
+  await one.route("**/api/state/*", async (r) => { await new Promise((d) => setTimeout(d, 900)); await r.continue().catch(() => {}); });
+  await tap(one, "Add Tomatoes");
+  await one.waitForTimeout(800);
+  await one.reload();
+  await tap(one, "Add Onions");
+  await one.reload();
+  await sees(one, "Order ₹682");
+  await one.waitForTimeout(4500);
+  await sees(one, "Order ₹682");
   const two = await phone(browser);
   await two.goto(`/?h=${home}`);
-  await sees(two, "Order ₹616");
+  await sees(two, "Order ₹682");
 });
 
 test("stock runs out, and Undo puts it back", async ({ browser, request, baseURL }) => {

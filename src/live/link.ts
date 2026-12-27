@@ -19,7 +19,8 @@ export function homeCode(asked?: string) {
 /** Asks the server, and gives null if it can't answer. */
 export async function ask<T>(path: string, method = "GET", body?: unknown): Promise<{ status: number; body: T } | null> {
   try {
-    const r = await fetch(path, { method, signal: AbortSignal.timeout(6000), ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+    // A save still goes out if she closes the page.
+    const r = await fetch(path, { method, keepalive: method !== "GET", signal: AbortSignal.timeout(6000), ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
     return r.status >= 500 ? null : { status: r.status, body: await r.json() };
   } catch { return null; }
 }
