@@ -358,7 +358,8 @@ Reopening the page returns to the same place, with the same order. Nothing is ch
 
 | Situation | What happens |
 |---|---|
-| Item not in the store | "Couldn't find hing." The rest of the cart still works |
+| Item not in the store | "We don't have hing yet.", in her own word. The rest of the cart still works. "Didn't catch that" is only for when nothing was understood |
+| The AI picks a product whose names don't match what it heard | Code treats the item as not in the store. Small spelling slips are allowed |
 | Two possible matches | Use the home's usual. If there is none, use the most common and mark it "New for your home" |
 | Same item said twice | One line |
 | "Add" an item already in the cart | The quantity goes up only if an amount was said |
@@ -498,7 +499,7 @@ type Interpretation = {
 
 **Quantity, in code:**
 1. If an amount was said, convert it to packs and round up. "Do kilo" with 500 g packs is 4 packs. No unit means packs.
-2. Else, if people were mentioned and the product has `perPersonGrams`, use people x grams, rounded up to whole packs.
+2. Else, if people were mentioned and the product has `perPersonGrams`, use people x grams, rounded up to whole packs. This sets the amount. It never adds to what is in the cart.
 3. Else, use the home's usual pack.
 
 ```ts

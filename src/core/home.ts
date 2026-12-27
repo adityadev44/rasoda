@@ -4,6 +4,7 @@ import { applyChanges, total, type Line } from "./cart";
 import { P, qty } from "./catalogue";
 import { Change } from "./changes";
 import { addDays } from "./dates";
+import { FIRST_NOTE } from "./first-note";
 import { USUALS, known, most } from "./products";
 import { NOTES } from "./replies";
 import { decide, type AlwaysRule } from "./trust";
@@ -74,15 +75,20 @@ export type Event =
   | { type: "incoming"; id: string; today: string; text: string; changes: Change[]; how: "ai" | "matcher"; heardBy: string; model: string; costPaise: number; recording?: string | null };
 
 export const MISSED = "Didn't catch that. Try again.", WORKING = "Got it. One second.", BUSY = "Voice is busy. Type it instead.", REFUSED = "Type it instead.";
+/** "We don't have eggs or hing yet." */
+const notSold = (words: string[]) => { const w = [...new Set(words)]; return `We don't have ${w.length < 2 ? w[0] : `${w.slice(0, -1).join(", ")} or ${w.at(-1)}`} yet.`; };
 const L = (productId: string, n: number, reason: string): HomeLine => ({ productId, packs: n, reason, by: "cook" });
 const saved = (note: { quote: string }, understood: string): Read => ({ text: note.quote, understood, how: "saved", heardBy: "", model: "", costPaise: 0 });
 const quiet = { listening: false, heard: "", msg: "", typing: false, typed: "", typeNote: REFUSED, query: "", playing: "" as const, inbox: null };
+
+/** Rashi's first note, with what the real AI made of it when it was read, once, before anyone visited. */
+const firstNote = (): Read => ({ text: NOTES.first.quote, understood: describe(FIRST_NOTE.changes), how: "saved", heardBy: FIRST_NOTE.heardBy, model: FIRST_NOTE.model, costPaise: FIRST_NOTE.costPaise });
 
 export function fresh(today: string, note?: "cashews"): Home {
   const lines = note ? [L("cashew", 4, "New for your home")] : [L("dal", 1, "Your usual"), L("paneer", 3, "For 6 people")];
   return {
     version: VERSION, week: 1, mode: "card", from: "cook", lines, orig: lines, placed: [], placedTotal: 0, prices: {},
-    note: note ? saved(NOTES.cashews, "cashews, 2 kg") : saved(NOTES.first, "toor dal, and paneer for 6 people"),
+    note: note ? saved(NOTES.cashews, "cashews, 2 kg") : firstNote(),
     said: [], recording: null, offer: false, offered: false, stopped: false, ended: false, rules: [],
     lastOrdered: Object.fromEntries(Object.entries(USUALS).map(([k, u]) => [k, addDays(today, -u.daysAgo)])),
     times: Object.fromEntries(Object.entries(USUALS).map(([k, u]) => [k, u.timesOrdered])),
@@ -174,7 +180,7 @@ export function next(s: Home, ev: Event): Home {
       const wasOpen = s.mode === "card" || s.mode === "waiting";
       const card = openCard(s);
       const got = applyChanges(live(card).map(settle), ev.changes, "owner", (p) => (s.times[p] ?? 0) > 0);
-      const missing = got.missing.length ? `Couldn't find ${[...new Set(got.missing)].join(", ")}.` : "";
+      const missing = got.missing.length ? notSold(got.missing) : "";
       if (!got.removed.length && !got.added.length && !got.changed.length) {
         // The words were read, but there was nothing to change: "dal daal do" when dal is already there.
         const same = wasOpen && ev.changes.some((c) => c.productId);
@@ -260,7 +266,7 @@ export function next(s: Home, ev: Event): Home {
       if (!got.length) return s;
       const keep = s.mode === "card" || s.mode === "waiting" ? live(s).filter((l) => l.by === "owner" && !got.some((g) => g.productId === l.productId)).map(settle) : [];
       const list = cookList({ ...s, note: { text: ev.text, understood: describe(ev.changes), how: ev.how, heardBy: ev.heardBy, model: ev.model, costPaise: ev.costPaise }, said: [], recording: ev.recording ?? null }, got, ev, keep);
-      return read.missing.length && !list.pending ? { ...list, msg: `Couldn't find ${[...new Set(read.missing)].join(", ")}.` } : list;
+      return read.missing.length && !list.pending ? { ...list, msg: notSold(read.missing) } : list;
     }
   }
 }

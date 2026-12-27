@@ -60,7 +60,7 @@ Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" i
 | Real | Simulated or saved |
 |---|---|
 | Listening, understanding and speaking, live | The store, stock, delivery and payment. Nothing is charged or delivered |
-| The link between two phones | The first note from Rashi, the "next week" note and the cashew note. They were read earlier, and the app says so |
+| The link between two phones | The first note from Rashi. Sarvam read it once, on 28 December 2026, and the app shows that result and its cost. The "next week" note and the cashew note are written examples |
 | Checking every price on the server | Rashi's recorded voice and every reply. They are computer voices |
 | Limits, rules and Undo | "Next week". A button moves the demo's date on |
 

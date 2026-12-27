@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { Interpretation, type Change } from "./changes";
 import { applyChanges, packsFor, total, type Line } from "./cart";
+import { match } from "./matcher";
 
 const change = (action: Change["action"], productId: string | null, more: Partial<Change> = {}): Change => ({ action, productId, heard: "x", amount: null, unit: null, people: null, ...more });
 const L = (productId: string, packs: number, reason = ""): Line => ({ productId, packs, reason });
@@ -60,4 +61,14 @@ test("made-up ids and odd values never crash or add an item", () => {
   expect(r.lines.map((l) => l.productId)).toEqual(["dal"]);
   expect(r.missing).toEqual(["hing", "x"]);
   expect(Interpretation.safeParse({ changes: [{ action: "approve" }] }).success).toBe(false);
+});
+
+test("a number of people sets the amount and never adds to it", () => {
+  const four = (packs: number, more: Partial<Change> = {}) => applyChanges([L("paneer", packs)], [change("add", "paneer", { people: 4, ...more })], "owner").lines[0];
+  expect(four(1)).toEqual(L("paneer", 2, "For 4 people"));
+  expect(four(5)).toEqual(L("paneer", 2, "For 4 people"));
+  expect(four(2).packs).toBe(2);
+  expect(four(1, { amount: 4 })).toEqual(L("paneer", 2, "For 4 people"));
+  expect(applyChanges([], [change("add", "curd", { people: 4, amount: 4 })], "owner").lines[0].packs).toBe(1);
+  for (const text of ["4 logon ke liye paneer", "chaar logon ke liye paneer", "4 लोगों के लिए पनीर", "paneer for 4 people"]) expect(applyChanges([L("paneer", 1)], match(text), "owner").lines[0].packs).toBe(2);
 });

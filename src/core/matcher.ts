@@ -9,7 +9,7 @@ const UNITS: Record<string, Change["unit"] | "dozen" | "pav"> = {};
 const unit = (u: Change["unit"] | "dozen" | "pav", words: string) => words.split(" ").forEach((w) => (UNITS[plain(w)] = u));
 
 /** One spelling for each word: lower case, no nukta, Indian digits as 0 to 9. */
-function plain(text: string) {
+export function plain(text: string) {
   return text.normalize("NFD").replace(/[़̀-ͯ]/g, "").normalize("NFC").toLowerCase()
     .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))
     .replace(/[’']/g, "");
@@ -27,14 +27,18 @@ const words = (list: string) => list.split(",").map((p) => p.trim().split(" ").m
 const PEOPLE = new Set("log logo logon people persons person guests mehmaan mehman जन लोग लोगों मेहमान".split(" ").map(plain));
 const HUNDRED = new Set("sau hundred सौ".split(" "));
 const JOIN = new Set("aur and phir और तथा".split(" ").map(plain));
-const PUT = new Set("daal dal dhal dall दाल डाल".split(" ").map(plain));
+export const PUT = new Set("daal dal dhal dall दाल डाल".split(" ").map(plain));
 const DO = new Set("do दो".split(" "));
 const FINISHED = new Set("hai he hain bachi bacha bache rahi raha rahe है हैं बची बचा बचे रही रहा रहे".split(" ").map(plain));
 // Kinds of dal and oil the store doesn't have. "Chana dal" must not become toor dal.
-const OTHER = new Set("moong mung chana masoor urad rajma coconut nariyal mustard sarson मूंग चना मसूर उड़द नारियल सरसों".split(" ").map(plain));
+export const OTHER = new Set("moong mung chana masoor urad rajma coconut nariyal mustard sarson मूंग चना मसूर उड़द नारियल सरसों".split(" ").map(plain));
+
+/** Numbers, units and small words that are never part of an item's name. */
+const SMALL = new Set("bhi please some the of any more add put get send order need want i we bhaiya zara thoda thode thodi भी कुछ थोड़ा थोड़े थोड़ी प्लीज़".split(" ").map(plain));
+export const NOT_A_NAME = (w: string) => /^\d/.test(w) || Object.hasOwn(NUMBERS, w) || Object.hasOwn(UNITS, w) || HUNDRED.has(w) || PEOPLE.has(w) || JOIN.has(w) || SMALL.has(w);
 
 type Verb = { words: string[]; is: "remove" | "add" | "set"; before?: boolean };
-const VERBS: Verb[] = ([
+export const VERBS: Verb[] = ([
   ["remove", words("hata do, hataa do, hata dena, hata dijiye, hata dijie, hatao, hatado, hata, nikal do, nikaal do, nikal dena, nikalo, nahi chahiye, nahin chahiye, nahi chaiye, nai chahiye, mat bhejna, mat bhejo, mat lana, mat dena, mat daalna, mat, rehne do, rahne do, cancel kar do, cancel karo, हटा दो, हटा देना, हटा दीजिए, हटाओ, हटा, निकाल दो, निकाल देना, निकालो, नहीं चाहिए, नही चाहिए, मत भेजना, मत भेजो, मत लाना, मत, रहने दो, कैंसल कर दो")],
   ["add", words("daal do, dal do, dhal do, daaldo, daal dena, dal dena, daal dijiye, dal dijiye, daalo, daliye, de do, dedo, de dena, de dijiye, bhej do, bhejo, bhej dena, manga do, mangwa do, mangao, laga do, la do, le lo, chahiye, chaiye, chahie, khatam ho gaya, khatam ho gayi, khatam, khatm, डाल दो, दाल दो, डाल देना, दाल देना, डाल दीजिए, डालो, डालिए, दे दो, दे देना, दे दीजिए, भेज दो, भेजो, मंगा दो, मँगवा दो, मंगवा दो, मंगाओ, लगा दो, ला दो, ले लो, चाहिए, खत्म हो गया, खत्म हो गई, खत्म, ख़त्म")],
   ["set", words("kar do, kardo, kar dena, karo, kar dijiye, bana do, कर दो, कर देना, करो, कर दीजिए, बना दो")],

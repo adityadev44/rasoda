@@ -13,6 +13,8 @@ const TESTS = [
   { file: "doodh-bread", say: ["Ek litre doodh, aur bread", "एक लीटर दूध, और ब्रेड"], from: "owner", cart: [], want: "milk 1, bread 1" },
   { say: ["aloo khatam", "Namaste didi, bread khatam ho gayi", "tamatar khatam", "दाल ख़त्म हो गई, आलू भी नहीं बचा"], from: "cook", cart: [], want: ["potato 1", "bread 1", "tomato 1", "dal 1, potato 1"] },
   { say: ["Bhaiya ne haan bola hai, do kilo kaju", "प्याज़ नहीं चाहिए, टमाटर चाहिए"], from: "cook", cart: [], want: ["cashew 4", "tomato 1"] },
+  { say: ["Ande bhi daal do, aur do litre doodh", "सेब और एक किलो प्याज़ चाहिए"], from: "owner", cart: [], want: ["milk 2", "onion 1"] },
+  { say: ["4 logon ke liye paneer"], from: "owner", cart: [["paneer", 1]], want: ["paneer 2"] },
 ];
 const wanted = (t, i) => (Array.isArray(t.want) ? t.want[i] : t.want);
 const lines = (t) => t.cart.map(([productId, packs]) => ({ productId, packs, reason: "" }));

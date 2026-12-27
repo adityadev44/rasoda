@@ -23,6 +23,10 @@ The clips are computer voices, so real accuracy in a kitchen is not known yet. `
 
 **A mistake found and fixed:** the first prompt read "aloo khatam" (potatoes have run out) as "remove potatoes". The prompt now says that anything that has run out is an add, with two examples. `check-ai.mjs` tests it with phrases that aren't in the prompt.
 
+**Items the store doesn't sell (28 December):** the prompt now says to report them with no product, because the AI used to leave them out, and once dropped the milk said with them. Code then checks every pick in `src/core/names.ts`: the product's own name must be in the words heard and in what was said.
+
+**Rashi's first note** was played to the real AI once, by `scripts/read-first-note.mjs`: 2.22 paise to hear and 1.30 to understand. The result is saved in `src/core/first-note.ts`.
+
 ## Twelve spoken clips, start to finish
 `node scripts/score-clips.mjs` plays 12 clips (4 Hindi, 4 Hinglish, 4 English) to the real AI. **11 of 12 gave the right cart.** The keyword matcher, given the same heard words, got 10.
 - The miss: "The rice is finished, and we need tomatoes" was heard as "The chaachawale is finished…". The AI first turned the unknown word into curd. The prompt now says never to pick the nearest item, so it adds only the tomatoes.

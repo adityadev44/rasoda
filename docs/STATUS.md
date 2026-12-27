@@ -51,11 +51,15 @@ None.
 - `/cook` with no code pairs with `/` in the same browser. `/both` uses a home of its own.
 - Local `npm run e2e` runs with no AI keys, so it is free and repeatable. The real AI is checked on the live site.
 
+- Something the store doesn't have is named in her own word: "ande" stays "ande". With no AI, the matcher can't name such items, so it says "Didn't catch that".
+- On Rashi's phone, a list with only items the store doesn't have still shows "फिर से बोलिए". The new sentence is on Kokilaben's screen.
+
 ## Design changes
 None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Owner's fixes, Claude Code: (1) code checks every AI pick against the product's names, (2) "We don't have eggs yet.", (3) Rashi's first note was really read once by Sarvam, and the sheet shows the models and ₹0.04, (4) a number of people sets the amount. Checked: 175 unit tests, build, all local browser checks, `check-ai.mjs`, 12 clips still 11 right. Odd: the AI used to leave out unsold items, and once dropped the milk said with them. Fixed in the prompt. For four people it also returned an amount of 4, which code now ignores.
 - F2, Claude Code: the full live run passed, 46 of 46 in one run, real AI voice included, with no app or test changes. It took three full tries: the first had 3 failures and the second stopped at 1. Those failures are the dead connections described under "Browser checks pending". Checked: `npm run check`, Vercel's request log around the failures (no server errors), and 25 repeats of Rashi's send (all sent, one after 23 s).
 - F2, Claude Code: a fresh clone passes `npm ci`, check and all 44 browser checks once `.env.local` is in place (10 need Redis). Live voice passes. In the full live run 39 passed and 7 failed: the six width checks in `break.spec.ts` and the date check in `flows.spec.ts`. At least the 320 width failure was a console error the test itself causes on the live site (it blocks `/api/interpret`), so that one address is no longer counted. The date check was a page load that timed out. Run again alone, three at a time: date, 320, 390, 430 and 1280 pass; 375 (a tap timed out) and 768 (words didn't appear) failed, cause not known, then both passed one at a time. So every live check has passed at least once, but not all in one run. All six widths pass locally.
 - E1, Claude Code: a robot orders on the live site by voice, on one phone and on two, with the real AI. Checked: three runs in a row, seven times each for five speeds in docs/AI.md, first card in about half a second on slowed-down 4G. Odd: if she doesn't tap to finish, her words miss the PRD's 2.5 s target, because the 2 s of quiet counts.

@@ -44,3 +44,17 @@ export async function hindiVoice(page: Page) {
   });
 }
 export const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+
+/** Types what she would have said, on a phone where the microphone was refused. */
+export async function typeInstead(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.SpeechRecognition = w.webkitSpeechRecognition = undefined;
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+}
+export async function type(page: Page, words: string) {
+  await tap(page, /Change anything/);
+  await page.getByRole("textbox", { name: /Type it instead/ }).fill(words);
+  await tap(page, "Done");
+}

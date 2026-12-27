@@ -1,6 +1,7 @@
 /* Turns changes into cart lines. All quantities, limits and prices are decided here, in code. */
 import { P, qty } from "./catalogue";
 import type { Change } from "./changes";
+import { unsold } from "./names";
 import { MORE, USUALS, known, most } from "./products";
 
 export type Line = { productId: string; packs: number; reason: string };
@@ -29,15 +30,17 @@ function spoken(id: string, amount: number, unit: Change["unit"], packs: number)
 /** How many packs, and the small line that says why. */
 export function amountFor(change: Change, asker: Asker, bought: (id: string) => boolean) {
   const id = change.productId!;
-  const fromAmount = change.amount ? packsFor(id, change.amount, change.unit) : null;
+  // "4 logon ke liye" is four people, even if the 4 also came back as an amount.
+  const count = !!change.people && change.amount === change.people && !change.unit;
+  const fromAmount = change.amount && !count ? packsFor(id, change.amount, change.unit) : null;
   if (fromAmount) {
     const said = spoken(id, change.amount!, change.unit, fromAmount);
     const reason = asker === "owner" ? `You asked for ${said}` : bought(id) ? `Rashi asked for ${said}` : "New for your home";
-    return { packs: fromAmount, reason, said: true };
+    return { packs: fromAmount, reason, said: true, people: false };
   }
   const each = MORE[id].perPersonGrams;
-  if (change.people && each) return { packs: Math.ceil((change.people * each) / P[id].u), reason: `For ${change.people} people`, said: true };
-  return { packs: 1, reason: asker === "owner" ? "You asked for this" : bought(id) ? "Your usual" : "New for your home", said: false };
+  if (change.people && each) return { packs: Math.ceil((change.people * each) / P[id].u), reason: `For ${change.people} people`, said: true, people: true };
+  return { packs: 1, reason: asker === "owner" ? "You asked for this" : bought(id) ? "Your usual" : "New for your home", said: false, people: false };
 }
 
 export type Applied<L extends Line> = { lines: L[]; removed: string[]; added: string[]; changed: string[]; missing: string[] };
@@ -50,7 +53,7 @@ export function applyChanges<L extends Line>(lines: L[], changes: Change[], aske
   const removed: string[] = [], added: string[] = [], changed: string[] = [], missing: string[] = [];
   for (const c of changes) {
     const id = c.productId;
-    if (!id || !known(id)) { if (c.heard && c.action !== "remove") missing.push(c.heard); continue; }
+    if (!id || !known(id)) { const word = c.action === "remove" ? "" : unsold(c.heard); if (word) missing.push(word); continue; }
     const at = out.findIndex((l) => l.productId === id);
     if (c.action === "remove") {
       if (at < 0) continue;
@@ -66,8 +69,9 @@ export function applyChanges<L extends Line>(lines: L[], changes: Change[], aske
       if (back >= 0) { removed.splice(back, 1); changed.push(id); } else added.push(id);
     } else if (want.said) {
       // Saying the same thing twice is one line, not double.
-      const again = c.action === "set" || added.includes(id) || changed.includes(id);
-      const packs = Math.min(again ? (c.action === "set" ? want.packs : Math.max(out[at].packs, want.packs)) : out[at].packs + want.packs, most(id));
+      // A number of people is how much is needed in all, so it sets the amount and never adds to it.
+      const set = c.action === "set" || want.people, again = set || added.includes(id) || changed.includes(id);
+      const packs = Math.min(again ? (set ? want.packs : Math.max(out[at].packs, want.packs)) : out[at].packs + want.packs, most(id));
       out[at] = { ...out[at], packs, reason: want.reason };
       if (!added.includes(id) && !changed.includes(id)) changed.push(id);
     }

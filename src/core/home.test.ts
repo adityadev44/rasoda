@@ -106,7 +106,7 @@ describe("voice", () => {
   });
   it("says what it couldn't find", () => {
     const s = run(start(), { type: "understood", text: "hing", how: "ai", heardBy: "", model: "", costPaise: 0, changes: [{ action: "add", productId: null, heard: "hing", amount: null, unit: null, people: null }] });
-    expect(s.msg).toBe("Couldn't find hing.");
+    expect(s.msg).toBe("We don't have hing yet.");
   });
   it("suggests words that fit the cart", () => {
     expect(phrase(start())).toBe("Paneer hata do, dahi daal do");

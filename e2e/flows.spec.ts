@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { button, recogniser, sees, tap } from "./helpers";
+import { button, recogniser, sees, tap, type, typeInstead } from "./helpers";
 
 /* What the app does, with nothing mocked except where a test says so. The design is checked in design.spec.ts. */
 
@@ -189,4 +189,31 @@ test("the walkthrough note, once", async ({ page }) => {
   await tap(page, "Close");
   await page.reload();
   await sees(page, "Cashews are on the way.");
+});
+
+test("something the store doesn't have is named, and the rest still works", async ({ page }) => {
+  const item = { action: "add", productId: null, heard: "eggs", amount: 12, unit: null, people: null };
+  await typeInstead(page);
+  await page.route("**/api/interpret", (r) => r.fulfill({ json: { source: "ai", model: "stand-in", costPaise: 1, changes: [item, { ...item, productId: "milk", heard: "milk", amount: 2, unit: "l" }] } }));
+  await page.goto("/");
+  await type(page, "Add a dozen eggs and two litres of milk");
+  await sees(page, "We don't have eggs yet.");
+  await sees(page, "Milk, 2 L");
+});
+test("a number of people sets the paneer, and doesn't add to it", async ({ page }) => {
+  await typeInstead(page);
+  await page.goto("/");
+  await tap(page, "Order ₹455");
+  await sees(page, "on the way");
+  await tap(page, "Add Paneer");
+  await sees(page, "Order ₹95");
+  await type(page, "4 logon ke liye paneer");
+  await sees(page, "Paneer, 400 g");
+  await sees(page, "Order ₹190");
+});
+test("the first note says which models read it earlier, and the cost", async ({ page }) => {
+  await page.goto("/");
+  await tap(page, "Order ₹455");
+  await tap(page, "How AI made this order");
+  await sees(page, /Rashi's note was read earlier\. saaras:v4 heard it and sarvam-105b understood it, for ₹\d+\.\d\d\./);
 });
