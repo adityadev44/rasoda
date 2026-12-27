@@ -39,6 +39,7 @@ async function matches(page: Page, screen: string) {
 /** AI answers are fixed here, so this file checks the screens and not the AI. */
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-27T21:00:00+05:30") });
+  await page.route("**/api/voice", (r) => r.fulfill({ json: { hear: "server", speak: "browser" } }));
   await page.route("**/api/transcribe", (r) => r.fulfill({ json: { text: "Paneer hata do, dahi daal do", seconds: 2, costPaise: 2 } }));
   await page.route("**/api/interpret", (r) =>
     r.fulfill({

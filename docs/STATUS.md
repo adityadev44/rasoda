@@ -24,6 +24,10 @@ None.
 - An AI price in dollars is shown in rupees at ₹93 to the dollar.
 - `/api/transcribe` also takes `seconds`, because recordings don't carry their own length. It is used only for the cost.
 
+- The design test now also answers `/api/voice` itself, like the two AI answers it already fixed. Test browsers have no speech recognition behind their button, so without a speech key the voice check could never pass. No check was loosened.
+- A visitor without `?h=` never asks Redis for messages, because nobody else can have the code.
+- An order waits at most 0.8 s for Redis. The server prices it either way.
+
 ## Design changes
 None. Keep it that way.
 

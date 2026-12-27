@@ -1,9 +1,24 @@
-"use client";
-import { KokilabenPrototype } from "@/prototype/KokilabenPrototype";
-import { useWide } from "@/ui/useWide";
+import { after } from "next/server";
+import { indiaDay } from "@/core/dates";
+import { CODE } from "@/core/messages";
+import { Owner } from "@/live/Owner";
+import { warm } from "@/server/redis";
 
-// Starter: the approved screens with simulated voice and orders. Story C1 replaces this with the live screen.
-export default function Page() {
-  const wide = useWide();
-  return <KokilabenPrototype page wide={wide} />;
+export const dynamic = "force-dynamic";
+
+type Query = Promise<Record<string, string | string[] | undefined>>;
+
+// Someone coming back should see their own screen at once, not the first card for a moment. This runs before anything is drawn.
+const WAIT = `(function(){try{var h=new URLSearchParams(location.search).get("h")||localStorage.getItem("rasoda:home");if(h&&localStorage.getItem("rasoda:"+h)){var s=document.createElement("style");s.id="rasoda-wait";s.textContent="body{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},3000)}}catch(e){}})()`;
+
+/** Kokilaben, the owner. `?h=CODE` links two phones. */
+export default async function Page({ searchParams }: { searchParams: Query }) {
+  const { h, note } = await searchParams;
+  after(warm);
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: WAIT }} />
+      <Owner today={indiaDay()} code={typeof h === "string" && CODE.test(h) ? h : undefined} note={note === "cashews" ? "cashews" : undefined} />
+    </>
+  );
 }

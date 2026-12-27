@@ -27,3 +27,6 @@ export async function redis<T>(job: (r: Redis) => Promise<T>): Promise<{ value: 
     return null;
   }
 }
+
+/** Opens the connection early, so the first order doesn't wait for it. */
+export const warm = () => redis((r) => r.ping());

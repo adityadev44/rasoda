@@ -24,7 +24,8 @@ const store: Store = {
   async add(key, value) {
     const here = memory.get(key);
     if (here) return here;
-    const got = await redis((r) => r.set(key, value, "EX", 86_400, "NX", "GET"));
+    // A tap shouldn't wait long for bookkeeping. If Redis is slow the order still goes, and the write still finishes.
+    const got = await Promise.race([redis((r) => r.set(key, value, "EX", 86_400, "NX", "GET")), new Promise<null>((r) => setTimeout(r, 800, null))]);
     if (got) return got.value;
     if (memory.size > 2000) memory.clear();
     memory.set(key, value);
