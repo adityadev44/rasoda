@@ -1,7 +1,9 @@
-"use client";
-import { BothPrototype } from "@/prototype/BothPrototype";
+import { indiaDay } from "@/core/dates";
+import { BothLive } from "@/live/BothLive";
 
-// Starter: simulated. Story D4 replaces this with two live screens that share one home.
+export const dynamic = "force-dynamic";
+
+/** Kokilaben and Rashi side by side, sharing one home. */
 export default function Page() {
-  return <BothPrototype />;
+  return <BothLive today={indiaDay()} />;
 }

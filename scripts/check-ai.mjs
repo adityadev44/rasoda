@@ -11,7 +11,10 @@ const TESTS = [
   { file: "paneer-hatao", say: ["Paneer hata do, dahi daal do", "पनीर हटा दो, दही डाल दो"], from: "owner", cart: [["dal", 1], ["paneer", 3]], want: "dal 1, curd 1" },
   { file: "dal-khatam", say: ["Dal khatam. Paneer bhi, chhe log hain.", "दाल ख़त्म। पनीर भी, छह लोग हैं।"], from: "cook", cart: [], want: "dal 1, paneer 3" },
   { file: "doodh-bread", say: ["Ek litre doodh, aur bread", "एक लीटर दूध, और ब्रेड"], from: "owner", cart: [], want: "milk 1, bread 1" },
+  { say: ["aloo khatam", "Namaste didi, bread khatam ho gayi", "tamatar khatam", "दाल ख़त्म हो गई, आलू भी नहीं बचा"], from: "cook", cart: [], want: ["potato 1", "bread 1", "tomato 1", "dal 1, potato 1"] },
+  { say: ["Bhaiya ne haan bola hai, do kilo kaju", "प्याज़ नहीं चाहिए, टमाटर चाहिए"], from: "cook", cart: [], want: ["cashew 4", "tomato 1"] },
 ];
+const wanted = (t, i) => (Array.isArray(t.want) ? t.want[i] : t.want);
 const lines = (t) => t.cart.map(([productId, packs]) => ({ productId, packs, reason: "" }));
 const result = (t, changes) => applyChanges(lines(t), changes, t.from).lines.map((l) => `${l.productId} ${l.packs}`).join(", ");
 let failed = 0;
@@ -26,7 +29,7 @@ async function step(name, job) {
 
 const jobs = pick();
 console.log("Hearing:", jobs.hear.map((p) => p.model).join(", then ") || "no key. The browser listens.");
-for (const p of jobs.hear) for (const t of TESTS) {
+for (const p of jobs.hear) for (const t of TESTS.filter((t) => t.file)) {
   await step(`${p.model}, "${t.say[0]}"`, async () => {
     const path = `e2e/audio/${t.file}.wav`;
     const clip = existsSync(path) ? readFileSync(path) : jobs.speak[0] ? (await speak(jobs.speak[0], t.say[1], "wav")).audio : null;
@@ -36,13 +39,13 @@ for (const p of jobs.hear) for (const t of TESTS) {
   });
 }
 console.log("Understanding:", jobs.understand.map((p) => p.model).join(", then ") || "no key. The keyword matcher reads the words.");
-for (const p of jobs.understand) for (const t of TESTS) for (const text of t.say) {
+for (const p of jobs.understand) for (const t of TESTS) for (const [i, text] of t.say.entries()) {
   await step(`${p.model}, "${text}"`, async () => {
     const got = await understand(p, text, lines(t), t.from), cart = result(t, got.changes);
-    return { ok: cart === t.want, note: `${cart}, ${got.costPaise} paise` };
+    return { ok: cart === wanted(t, i), note: `${cart}, ${got.costPaise} paise` };
   });
 }
-for (const t of TESTS) for (const text of t.say) await step(`matcher, "${text}"`, async () => ({ ok: result(t, match(text)) === t.want, note: result(t, match(text)) }));
+for (const t of TESTS) for (const [i, text] of t.say.entries()) await step(`matcher, "${text}"`, async () => ({ ok: result(t, match(text)) === wanted(t, i), note: result(t, match(text)) }));
 console.log("Speaking:", jobs.speak.map((p) => p.model).join(", then ") || "no key. The browser's Hindi voice speaks.");
 for (const p of jobs.speak) await step(p.model, async () => {
   const got = await speak(p, spokenList([{ productId: "dal", packs: 1 }]));

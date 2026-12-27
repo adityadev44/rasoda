@@ -57,6 +57,9 @@ export function KokilabenLive(props: OwnerProps) {
   const settle = () => { clearTimeout(timers.current.gone); clearTimeout(timers.current.fresh); go({ type: "goneSettled" }); go({ type: "freshSettled" }); };
   const quietEar = () => { turn.current++; ear.current?.cancel(); ear.current = null; setLoud(null); };
 
+  /** Two phones share a code, or Rashi's page has been opened on this device. */
+  const linked = () => !!props.code || !!store.get("rasoda:cook");
+
   // Come back to the same screen after a refresh.
   useEffect(() => {
     code.current = homeCode(props.code);
@@ -104,7 +107,7 @@ export function KokilabenLive(props: OwnerProps) {
   const lastTold = ready ? (s.told.at(-1)?.n ?? 0) : 0;
   const telling = useRef(false);
   const tellRashi = async () => {
-    if (telling.current || (!notify && !props.code)) return;
+    if (telling.current || (!notify && !linked())) return;
     telling.current = true;
     const key = `rasoda:${code.current}:told`;
     for (let done = Number(store.get(key)) || 0; ;) {
@@ -125,8 +128,8 @@ export function KokilabenLive(props: OwnerProps) {
     go({ type: "incoming", id: newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio });
   };
   useEffect(() => {
-    if (!ready || !props.code || notify) return;
-    return follow<ToOwner>(props.code, "owner", (all) => { const m = all.findLast((x) => x.type === "list"); if (m) receive(m); }, () => void tellRashi());
+    if (!ready || notify || !linked()) return;
+    return follow<ToOwner>(code.current, "owner", (all) => { const m = all.findLast((x) => x.type === "list"); if (m) receive(m); }, () => void tellRashi());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.code]);
   // eslint-disable-next-line react-hooks/exhaustive-deps

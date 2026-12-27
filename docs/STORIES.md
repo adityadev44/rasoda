@@ -18,8 +18,8 @@ Skip what is already done. If a sign-in is missing, write it under "Needs the ow
 PRD: 10, "Which model does what".
 - [x] `src/server/providers.ts` picks the services, with a unit test for each mix of keys, including none.
 - [x] `scripts/check-ai.mjs` calls every service that has a key, and says plainly which jobs the browser will do.
-- [ ] With a speech key: make test clips, try them on "Paneer hata do, dahi daal do", "Dal khatam. Paneer bhi, chhe log hain." and "Ek litre doodh, aur bread", and choose settings by accuracy.
-- [ ] With a text key: the same three phrases, typed in Roman and in Devanagari, give the right JSON.
+- [x] With a speech key: make test clips, try them on "Paneer hata do, dahi daal do", "Dal khatam. Paneer bhi, chhe log hain." and "Ek litre doodh, aur bread", and choose settings by accuracy.
+- [x] With a text key: the same three phrases, typed in Roman and in Devanagari, give the right JSON.
 - [x] `docs/AI.md` records what is used for each job, the requests that worked, the speeds and the measured cost. No keys.
 
 If the docs and the API disagree, trust the API. **No key is not a blocker.** Go on with the browser and the matcher.
@@ -27,7 +27,7 @@ If the docs and the API disagree, trust the API. **No key is not a blocker.** Go
 ### A2. Sounds
 PRD: 10, "Replies Rashi hears".
 - [ ] One `say()` function plays every reply: a file if there is one, `/api/speak` if a speech key exists, the browser's Hindi voice if not.
-- [ ] With a speech key only: `node scripts/make-audio.mjs` makes the fixed replies and notes in `public/audio/`, and the test clips in `e2e/audio/` as 16 kHz mono WAV.
+- [x] With a speech key only: `node scripts/make-audio.mjs` makes the fixed replies and notes in `public/audio/`, and the test clips in `e2e/audio/` as 16 kHz mono WAV.
 
 ---
 
@@ -99,20 +99,20 @@ PRD: 10, "The API, exactly" and "The boundary that matters".
 PRD: 5.8 and 5.9.
 
 ### D1. She talks, it understands
-- [ ] `/cook` uses `RashiView` with real recording and the same two AI routes.
-- [ ] Pictures show what it heard, with 1, 2, 3 or more items. More than 3 wrap onto a second row.
+- [x] `/cook` uses `RashiView` with real recording and the same two AI routes.
+- [x] Pictures show what it heard, with 1, 2, 3 or more items. More than 3 wrap onto a second row.
 - [ ] It says the list aloud with `/api/speak`. On iPhone too: unlock one audio player on her first tap, and use that same player every time.
-- [ ] The 5-second bar sends it. "गलत है" starts again.
+- [x] The 5-second bar sends it. "गलत है" starts again.
 
 ### D2. Two phones, one home
-- [ ] `/api/home/CODE` with Redis, as specified.
-- [ ] Two separate browsers with the same code: Rashi sends, the card appears for Kokilaben within 5 seconds, she orders, Rashi's screen turns green and speaks.
-- [ ] Not now, a dropped item, Undo and "not seen after 5 minutes" all reach her correctly.
-- [ ] If every item has a rule and passes its limits, the silent order appears.
+- [x] `/api/home/CODE` with Redis, as specified.
+- [x] Two separate browsers with the same code: Rashi sends, the card appears for Kokilaben within 5 seconds, she orders, Rashi's screen turns green and speaks.
+- [x] Not now, a dropped item, Undo and "not seen after 5 minutes" all reach her correctly.
+- [x] If every item has a rule and passes its limits, the silent order appears.
 
 ### D3. Both on one screen
-- [ ] `/both` shows the two live screens in the prototype's frame, sharing one home. It works even with no Redis.
-- [ ] Tapping Order on the left changes the phone on the right at once.
+- [x] `/both` shows the two live screens in the prototype's frame, sharing one home. It works even with no Redis.
+- [x] Tapping Order on the left changes the phone on the right at once.
 
 ---
 

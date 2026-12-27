@@ -1,2 +1,2 @@
 /* Sounds that exist in public/audio. Written by scripts/make-audio.mjs. */
-export const FILES: string[] = [];
+export const FILES: string[] = ["cancelled","coming","gone-banana","gone-biscuit","gone-bread","gone-cashew","gone-coriander","gone-curd","gone-dal","gone-dish","gone-milk","gone-oil","gone-onion","gone-paneer","gone-potato","gone-rice","gone-tea","gone-tomato","later","missed","note-cashews","note-dal","note-first","sent","unseen"];

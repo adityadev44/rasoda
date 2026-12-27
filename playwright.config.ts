@@ -19,5 +19,7 @@ export default defineConfig({
       args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
     },
   },
-  webServer: live ? undefined : { command: "npm run build && npx next start -p 3100", url: "http://localhost:3100", timeout: 240_000, reuseExistingServer: false },
+  webServer: live ? undefined : { command: "npm run build && npx next start -p 3100", url: "http://localhost:3100",
+    // Local checks never spend AI credit. The real AI is checked on the live site, by live.spec.ts.
+    env: { SARVAM_API_KEY: "", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "" }, timeout: 240_000, reuseExistingServer: false },
 });

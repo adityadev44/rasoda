@@ -1,11 +1,12 @@
-"use client";
-import { RashiPrototype } from "@/prototype/RashiPrototype";
+import { CODE } from "@/core/messages";
+import { RashiLive } from "@/live/RashiLive";
 
-// Starter: simulated. Story D1 replaces this with the live screen.
-export default function Page() {
+/** Rashi, the cook. `?h=CODE` links her phone to Kokilaben's. */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { h } = await searchParams;
   return (
     <div style={{ minHeight: "100dvh", background: "#FFC93C" }}>
-      <RashiPrototype page />
+      <RashiLive page code={typeof h === "string" && CODE.test(h) ? h : undefined} />
     </div>
   );
 }

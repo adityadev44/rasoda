@@ -1,33 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { button, recogniser, sees, tap } from "./helpers";
 
 /* What the app does, with nothing mocked except where a test says so. The design is checked in design.spec.ts. */
-
-const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first();
-const tap = (page: Page, name: string | RegExp) => button(page, name).click();
-const sees = (page: Page, text: string | RegExp) => expect(page.getByText(text).first()).toBeVisible({ timeout: 10_000 });
-
-/** A stand-in for the browser's own recogniser. Test browsers have the button for it but nothing behind it. */
-async function recogniser(page: Page, words: string[], error = "") {
-  await page.route("**/api/voice", (r) => r.fulfill({ json: { hear: "browser", speak: "browser" } }));
-  await page.addInitScript(([words, error]) => {
-    const w = window as unknown as Record<string, unknown>;
-    w.heardOn = 0;
-    w.webkitSpeechRecognition = w.SpeechRecognition = class {
-      onstart?: () => void; onresult?: (e: unknown) => void; onerror?: (e: unknown) => void; onend?: () => void; lang = "";
-      start() {
-        w.lang = this.lang;
-        setTimeout(() => {
-          if (error) { this.onerror?.({ error }); return this.onend?.(); }
-          this.onstart?.();
-          const text = (words as string[]).shift();
-          if (text) setTimeout(() => this.onresult?.({ results: [[{ transcript: text }]] }), 200);
-        }, 50);
-      }
-      stop() { setTimeout(() => this.onend?.(), 50); }
-      abort() {}
-    };
-  }, [words, error] as [string[], string]);
-}
 
 test("a refresh comes back to the same screen, and Start over clears it", async ({ page }) => {
   await page.goto("/");

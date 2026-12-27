@@ -2,16 +2,30 @@
 
 Checked on 27 December 2026. `src/server/providers.ts` makes the choice from the keys it finds. Nothing else needs changing when a key is added.
 
-| Job | Used now (no keys) | First choice with a key | If it fails |
+| Job | Used now | Next, if that key exists | If all fail |
 |---|---|---|---|
-| Hearing | The browser's own speech recognition, `hi-IN` | Sarvam `saaras:v4`, then OpenAI `gpt-transcribe` | The text box |
-| Understanding | The keyword matcher in `src/core/matcher.ts` | Sarvam `sarvam-105b`, then Claude `claude-haiku-5-5`, then OpenAI `gpt-6-luna` | The keyword matcher |
-| Speaking | The browser's Hindi voice | Sarvam `bulbul:v4-flash` | The browser's Hindi voice |
+| Hearing | Sarvam `saaras:v4`, `codemix` | OpenAI `gpt-transcribe` | The text box |
+| Understanding | Sarvam `sarvam-105b` | Claude `claude-haiku-5-5`, then OpenAI `gpt-6-luna` | The keyword matcher in `src/core/matcher.ts` |
+| Speaking | Fixed sounds in `public/audio/`, else Sarvam `bulbul:v4-flash` | | The browser's Hindi voice |
 
-**No paid service has been called yet, because no key was available.** The requests are written from the current docs and covered by unit tests with fake answers. After adding a key, run `node scripts/check-ai.mjs`. It calls every service that has a key and prints accuracy, speed and cost. Then run `node scripts/make-audio.mjs` to make the fixed replies.
+With no key at all, the browser listens (`hi-IN`), the matcher reads, and the browser's Hindi voice speaks.
 
-## The requests, from the docs and not yet tested
-- **Sarvam hearing:** `POST https://api.sarvam.ai/speech-to-text`, form data, `mode=codemix`, `keyterms` as one JSON list. `codemix` was chosen because Devanagari separates दाल (lentils) from डाल (put). Test this choice first.
+`node scripts/check-ai.mjs` calls every service that has a key and prints accuracy, speed and cost. It costs about 25 paise.
+
+## Measured on 27 December 2026, from a laptop in India
+| Job | Right | Time | Cost |
+|---|---|---|---|
+| Hearing, 3 clips of 2 to 3 seconds, twice | 6 of 6 | 0.13 to 0.65 s | 1.6 to 3.5 paise |
+| Understanding, 12 phrases, Roman and Devanagari | 12 of 12 | 0.15 to 0.35 s | about 1.1 paise |
+| Speaking one item | | 0.25 s | 3.2 paise |
+
+The clips are computer voices, so real accuracy in a kitchen is not known yet. `codemix` was right on every clip, so the other modes were not paid for.
+
+**A mistake found and fixed:** the first prompt read "aloo khatam" (potatoes have run out) as "remove potatoes". The prompt now says that anything that has run out is an add, with two examples. `check-ai.mjs` tests it with phrases that aren't in the prompt.
+
+## The requests
+The Sarvam ones work as written. The Claude and OpenAI ones come from the docs and have not been called, because there is no key.
+- **Sarvam hearing:** `POST https://api.sarvam.ai/speech-to-text`, form data, `mode=codemix`, `keyterms` as one JSON list. `codemix` was chosen because Devanagari separates दाल (lentils) from डाल (put).
 - **Sarvam understanding:** `POST https://api.sarvam.ai/v2/chat/completions`, `response_format.json_schema = {name, schema, strict}`, `reasoning_effort: "none"`. The current docs list `"none"`, not `null` as in the PRD.
 - **Sarvam speaking:** `POST https://api.sarvam.ai/text-to-speech`, voice `ishita_hi_ads`.
 - **Claude:** `POST https://api.anthropic.com/v1/messages`, `output_config.format` with the JSON schema, thinking off.
@@ -22,9 +36,9 @@ Checked on 27 December 2026. `src/server/providers.ts` makes the choice from the
 Every call has a time limit: 8 seconds to hear or speak, 6 to understand. Each service gets one retry, except after a wrong key or a time-out, then the next one is tried.
 
 ## Cost
-Now: ₹0. The browser and the matcher are free.
+A spoken change costs about 3 to 5 paise. The browser and the matcher are free.
 
-With a key, the cost shown in the app is worked out from the tokens and seconds each service reports, at these list prices: Sarvam ₹0.49 a minute to hear, ₹10 and ₹25 per million tokens in and out, ₹2 per 1,000 characters spoken. Claude and OpenAI text $0.10 and $0.50 per million tokens. OpenAI hearing $0.0045 a minute. One dollar is taken as ₹93.
+The cost shown in the app is worked out from the tokens and seconds each service reports, at these list prices: Sarvam ₹0.49 a minute to hear, ₹10 and ₹25 per million tokens in and out, ₹2 per 1,000 characters spoken. Claude and OpenAI text $0.10 and $0.50 per million tokens. OpenAI hearing $0.0045 a minute. One dollar is taken as ₹93.
 
 ## Accuracy
 The matcher gives the right cart for all three of the PRD's test phrases, typed in Roman and in Devanagari.

@@ -256,10 +256,11 @@ export function next(s: Home, ev: Event): Home {
 
     case "incoming": {
       if (s.pending) return { ...s, inbox: ev };
-      const got = applyChanges([], ev.changes, "cook", (p) => (s.times[p] ?? 0) > 0).lines.map((l) => ({ ...(l as Line), by: "cook" as const }));
+      const read = applyChanges([], ev.changes, "cook", (p) => (s.times[p] ?? 0) > 0), got = read.lines.map((l) => ({ ...(l as Line), by: "cook" as const }));
       if (!got.length) return s;
       const keep = s.mode === "card" || s.mode === "waiting" ? live(s).filter((l) => l.by === "owner" && !got.some((g) => g.productId === l.productId)).map(settle) : [];
-      return cookList({ ...s, note: { text: ev.text, understood: describe(ev.changes), how: ev.how, heardBy: ev.heardBy, model: ev.model, costPaise: ev.costPaise }, said: [], recording: ev.recording ?? null }, got, ev, keep);
+      const list = cookList({ ...s, note: { text: ev.text, understood: describe(ev.changes), how: ev.how, heardBy: ev.heardBy, model: ev.model, costPaise: ev.costPaise }, said: [], recording: ev.recording ?? null }, got, ev, keep);
+      return read.missing.length && !list.pending ? { ...list, msg: `Couldn't find ${[...new Set(read.missing)].join(", ")}.` } : list;
     }
   }
 }
