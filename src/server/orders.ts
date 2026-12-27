@@ -14,33 +14,36 @@ export const OrderRequest = z.object({
 });
 export type Priced = { productId: string; packs: number; price: number };
 export type Order = { id: string; lines: Priced[]; total: number; placedAt: string; etaMinutes: 8 };
-type Store = { get(key: string): Promise<string | null>; add(key: string, value: string): Promise<boolean> };
+/** Keeps a value for a day. `add` gives back what was already there, or null if this one was first. */
+type Store = { get(key: string): Promise<string | null>; add(key: string, value: string): Promise<string | null> };
 
 const memory = new Map<string, string>();
-/** Keeps an order for a day, so asking twice gives the same one. In memory if Redis can't. */
+/** In Redis, or in memory without it. One trip each, so a tap feels instant. */
 const store: Store = {
   async get(key) { return memory.get(key) ?? (await redis((r) => r.get(key)))?.value ?? null; },
   async add(key, value) {
-    const got = await redis((r) => r.set(key, value, "EX", 86_400, "NX"));
-    if (got) return got.value === "OK";
-    if (memory.has(key)) return false;
+    const here = memory.get(key);
+    if (here) return here;
+    const got = await redis((r) => r.set(key, value, "EX", 86_400, "NX", "GET"));
+    if (got) return got.value;
     if (memory.size > 2000) memory.clear();
     memory.set(key, value);
-    return true;
+    return null;
   },
 };
 
 export async function placeOrder(req: z.infer<typeof OrderRequest>, keep: Store = store): Promise<{ order: Order } | { lines: Priced[]; total: number }> {
   const key = `order:${req.home}:${req.id}`;
-  const before = await keep.get(key);
-  if (before) return { order: JSON.parse(before) };
-
   const lines = req.lines.map((l) => ({ productId: l.productId, packs: Math.min(l.packs, most(l.productId)), price: P[l.productId].pr as number })).filter((l) => l.packs > 0);
   const sum = total(lines);
   const same = lines.length === req.lines.length && lines.every((l, i) => l.packs === req.lines[i].packs);
-  if (!same || sum !== req.expectedTotal) return { lines, total: sum };
+  if (!same || sum !== req.expectedTotal) {
+    // The same order may have gone through before a price changed.
+    const before = await keep.get(key);
+    return before ? { order: JSON.parse(before) } : { lines, total: sum };
+  }
 
   const order: Order = { id: req.id, lines, total: sum, placedAt: new Date().toISOString(), etaMinutes: 8 };
-  if (await keep.add(key, JSON.stringify(order))) return { order };
-  return { order: JSON.parse((await keep.get(key)) ?? JSON.stringify(order)) };
+  const before = await keep.add(key, JSON.stringify(order));
+  return { order: before ? JSON.parse(before) : order };
 }

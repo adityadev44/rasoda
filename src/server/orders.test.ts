@@ -3,7 +3,7 @@ import { OrderRequest, placeOrder } from "./orders";
 
 const store = () => {
   const all = new Map<string, string>();
-  return { all, get: async (k: string) => all.get(k) ?? null, add: async (k: string, v: string) => !all.has(k) && !!all.set(k, v) };
+  return { all, get: async (k: string) => all.get(k) ?? null, add: async (k: string, v: string) => { const old = all.get(k); if (!old) all.set(k, v); return old ?? null; } };
 };
 const ask = (lines: unknown, expectedTotal: number, id = "order-0001") => OrderRequest.safeParse({ id, home: "home-01", lines, expectedTotal });
 const first = [{ productId: "dal", packs: 1 }, { productId: "paneer", packs: 3 }];

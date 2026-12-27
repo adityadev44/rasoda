@@ -47,9 +47,9 @@ PRD: 5.5, 5.10, 8 and 10. Plain functions in `src/core/`, each with unit tests.
 - [x] Unknown words give no changes. It never guesses.
 
 ### B4. One state for everything
-- [ ] `next(state, event)` covers every tap in the prototype and every message between the phones.
-- [ ] A test walks every row of 5.5 to its ending, and checks what Rashi is told each time.
-- [ ] Saving and loading gives back the same state. A broken or old save starts fresh.
+- [x] `next(state, event)` covers every tap in the prototype and every message between the phones.
+- [x] A test walks every row of 5.5 to its ending, and checks what Rashi is told each time.
+- [x] Saving and loading gives back the same state. A broken or old save starts fresh.
 
 ---
 
