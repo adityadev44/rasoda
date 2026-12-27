@@ -43,13 +43,14 @@ export function amountFor(change: Change, asker: Asker, bought: (id: string) => 
   return { packs: 1, reason: asker === "owner" ? "You asked for this" : bought(id) ? "Your usual" : "New for your home", said: false, people: false };
 }
 
-export type Applied<L extends Line> = { lines: L[]; removed: string[]; added: string[]; changed: string[]; missing: string[] };
+export type Applied<L extends Line> = { lines: L[]; removed: string[]; added: string[]; changed: string[]; missing: string[]; /** Sold out, and cut down to what is left. */ out: string[]; few: string[] };
 
 const usual = (id: string) => Object.hasOwn(USUALS, id);
 
 /** Applies changes in the order they were said. Never throws, and ignores ids the store doesn't have. */
-export function applyChanges<L extends Line>(lines: L[], changes: Change[], asker: Asker, bought: (id: string) => boolean = usual): Applied<L | Line> {
+export function applyChanges<L extends Line>(lines: L[], changes: Change[], asker: Asker, bought: (id: string) => boolean = usual, max: (id: string) => number = most): Applied<L | Line> {
   const out: (L | Line)[] = lines.map((l) => ({ ...l }));
+  const none: string[] = [], few: string[] = [], fit = (id: string, packs: number) => { if (packs > max(id) && max(id) < most(id) && !few.includes(id)) few.push(id); return Math.min(packs, max(id)); };
   const removed: string[] = [], added: string[] = [], changed: string[] = [], missing: string[] = [];
   for (const c of changes) {
     const id = c.productId;
@@ -62,21 +63,22 @@ export function applyChanges<L extends Line>(lines: L[], changes: Change[], aske
       else removed.push(id);
       continue;
     }
+    if (max(id) < 1) { if (!none.includes(id)) none.push(id); continue; }
     const want = amountFor(c, asker, bought);
     if (at < 0) {
-      out.push({ productId: id, packs: Math.min(want.packs, most(id)), reason: want.reason });
+      out.push({ productId: id, packs: fit(id, want.packs), reason: want.reason });
       const back = removed.indexOf(id);
       if (back >= 0) { removed.splice(back, 1); changed.push(id); } else added.push(id);
     } else if (want.said) {
       // Saying the same thing twice is one line, not double.
       // A number of people is how much is needed in all, so it sets the amount and never adds to it.
       const set = c.action === "set" || want.people, again = set || added.includes(id) || changed.includes(id);
-      const packs = Math.min(again ? (set ? want.packs : Math.max(out[at].packs, want.packs)) : out[at].packs + want.packs, most(id));
+      const packs = fit(id, again ? (set ? want.packs : Math.max(out[at].packs, want.packs)) : out[at].packs + want.packs);
       out[at] = { ...out[at], packs, reason: want.reason };
       if (!added.includes(id) && !changed.includes(id)) changed.push(id);
     }
   }
-  return { lines: out, removed, added, changed, missing };
+  return { lines: out, removed, added, changed, missing, out: none, few };
 }
 
 export const total = (lines: { productId: string; packs: number }[], price: (id: string) => number = (id) => P[id].pr) =>

@@ -5,10 +5,10 @@ import type { Change } from "./changes";
 import type { ToCook } from "./messages";
 import { USUALS, known } from "./products";
 
-export type Step = "idle" | "listening" | "working" | "missed" | "unsold" | "blocked" | "check" | "sent" | "coming" | "later" | "cancelled" | "unseen";
+export type Step = "idle" | "listening" | "working" | "missed" | "unsold" | "blocked" | "check" | "sent" | "coming" | "delivered" | "later" | "cancelled" | "unseen";
 const id = z.string().refine(known);
 /** Only what has really been sent, or answered, survives a refresh. */
-const Shape = z.object({ version: z.literal(1), step: z.enum(["idle", "sent", "coming", "later", "cancelled", "unseen"]), ids: z.array(z.tuple([id, z.number().int().min(1).max(10)])), gone: z.array(id), sentAt: z.number() });
+const Shape = z.object({ version: z.literal(1), step: z.enum(["idle", "sent", "coming", "delivered", "later", "cancelled", "unseen"]), ids: z.array(z.tuple([id, z.number().int().min(1).max(10)])), gone: z.array(id), sentAt: z.number() });
 export type Said = { text: string; changes: Change[]; source: "ai" | "matcher"; model: string; heardBy: string; costPaise: number };
 export type Cook = Omit<z.infer<typeof Shape>, "step"> & { step: Step; left: number; said: Said | null; held: ToCook | null; /** What she asked for that the store doesn't have. */ missing: string[] };
 
@@ -48,6 +48,8 @@ export function cookNext(s: Cook, ev: CookEvent): Cook {
 
 function answer(s: Cook, r: ToCook, now: number): Cook {
   if (r.type === "restart") return cookSent(now);
+  // She has sent a new list since, so the last order arriving isn't its answer.
+  if (r.type === "delivered" && (s.step === "sent" || s.step === "unseen")) return s.held ? { ...s, held: null } : s;
   return { ...s, step: r.type, ids: r.ids.length ? r.ids : s.ids, gone: r.gone, sentAt: r.type === "sent" ? now : s.sentAt, said: null, held: null };
 }
 

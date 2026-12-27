@@ -213,3 +213,55 @@ describe("Rashi's lists", () => {
     expect([cart(s), s.msg, s.seq]).toEqual([[["dal", 1], ["paneer", 3]], "We don't have hing yet.", 1]);
   });
 });
+
+describe("an order arrives", () => {
+  it("says delivered once, and tells Rashi what came", () => {
+    const s = run(ordered(start()), { type: "delivered" });
+    expect([s.mode, s.delivered, s.offer, last(s)]).toEqual(["placed", true, true, { type: "delivered", ids: [["dal", 1], ["paneer", 3]], gone: [] }]);
+    expect(run(s, { type: "delivered" })).toBe(s);
+    expect(load(save(s))?.delivered).toBe(true);
+    expect(run(start(), { type: "delivered" }).delivered).toBe(false);
+  });
+  it("doesn't tell Rashi about Kokilaben's own cart", () => {
+    const mine = ordered(run(ordered(start()), { type: "add", id: "milk" })), n = mine.told.length;
+    expect(run(mine, { type: "delivered" }).told.length).toBe(n);
+  });
+});
+describe("her own home", () => {
+  it("drops the example note once Rashi is linked, but keeps a real cart", () => {
+    expect(run(start(), { type: "own" })).toMatchObject({ mode: "none", lines: [], note: null, linked: true, own: true, times: {} });
+    expect(cart(run(start(), { type: "add", id: "milk" }, { type: "drop", id: "dal" }, { type: "linked" }))).toEqual([["paneer", 3], ["milk", 1]]);
+    const again = run(start(), { type: "own" }, { type: "add", id: "milk" }, { type: "restart", today: T });
+    expect([again.mode, again.own, again.linked]).toEqual(["none", true, true]);
+  });
+  it("has no example week", () => { const s = run(ordered(start()), { type: "keepAsking" }, { type: "own" }); expect(run(s, { type: "nextWeek", id: "next-week-1", today: T })).toBe(s); });
+  it("still opens a screen saved before all this existed", () => {
+    const old = JSON.parse(save(ordered(start())));
+    for (const k of ["seq", "toldTo", "linked", "own", "placedId", "placedAt", "toCancel", "delivered", "left"]) delete old[k];
+    expect(load(JSON.stringify(old))).toMatchObject({ mode: "placed", delivered: false, left: {} });
+  });
+});
+describe("stock", () => {
+  const with_ = (left: Record<string, number>) => run(start(), { type: "left", left });
+  const say2 = (s: Home, text: string) => run(s, { type: "understood", text, changes: match(text), how: "ai", heardBy: "", model: "", costPaise: 0 });
+  it("says what is out of stock or running low", () => {
+    expect(say2(with_({ milk: 0 }), "doodh daal do")).toMatchObject({ msg: "Milk is out of stock." });
+    const few = say2(with_({ milk: 2 }), "paanch litre doodh");
+    expect([few.lines.find((l) => l.productId === "milk")?.packs, few.msg]).toEqual([2, "Only 2 L of milk left."]);
+    expect(run(with_({ tomato: 0 }), { type: "add", id: "tomato" }).msg).toBe("Tomatoes are out of stock.");
+    expect(cart(run(with_({ dal: 1 }), { type: "packs", id: "dal", packs: 2 }))).toEqual([["dal", 1], ["paneer", 3]]);
+  });
+  it("tells Rashi that what she asked for isn't coming", () => {
+    const s = run(with_({ curd: 0 }), { type: "incoming", id: "list-1-id", today: T, text: "dahi aur doodh khatam", changes: match("dahi aur doodh khatam"), how: "ai", heardBy: "", model: "", costPaise: 0, seq: 1 });
+    expect([cart(s), s.msg]).toEqual([[["milk", 1]], "Curd is out of stock."]);
+    expect(last(ordered(s))).toEqual({ type: "coming", ids: [["milk", 1]], gone: ["curd"] });
+  });
+  it("takes what the server says is left, and cancels on the server after Undo", () => {
+    const p = run(start(), { type: "order", id: "first-order" });
+    const s = run(p, { type: "repriced", id: "first-order", lines: [{ productId: "dal", packs: 1, price: 170 }], left: { paneer: 0 } });
+    expect([cart(s), s.msg, s.left]).toEqual([[["dal", 1]], "Paneer is out of stock.", { paneer: 0 }]);
+  });
+  it("orders the same again", () => {
+    expect(cart(run(ordered(start()), { type: "again", lines: [{ productId: "milk", packs: 2 }, { productId: "dal", packs: 1 }] }))).toEqual([["milk", 2], ["dal", 1]]);
+  });
+});

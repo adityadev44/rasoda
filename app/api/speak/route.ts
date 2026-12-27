@@ -13,7 +13,7 @@ const missing = z.array(z.string().regex(/^[\p{L}\p{M} ]{1,40}$/u)).max(4);
 const Body = z.union([
   z.object({ missing: missing.min(1) }).strict(),
   z.object({ lines: z.array(z.object({ productId: id, packs: z.number().int().min(1).max(10) })).min(1).max(30), missing: missing.optional() }),
-  z.object({ reply: z.enum(["coming", "cancelled", "sent", "later", "unseen", "missed"]), gone: z.array(id).max(30) }),
+  z.object({ reply: z.enum(["coming", "delivered", "cancelled", "sent", "later", "unseen", "missed"]), gone: z.array(id).max(30) }),
 ]);
 
 function words(body: z.infer<typeof Body>) {

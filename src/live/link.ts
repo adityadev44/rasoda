@@ -16,6 +16,14 @@ export function homeCode(asked?: string) {
   return made;
 }
 
+/** Asks the server, and gives null if it can't answer. */
+export async function ask<T>(path: string, method = "GET", body?: unknown): Promise<{ status: number; body: T } | null> {
+  try {
+    const r = await fetch(path, { method, signal: AbortSignal.timeout(6000), ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+    return r.status >= 500 ? null : { status: r.status, body: await r.json() };
+  } catch { return null; }
+}
+
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** "bad" means trying again can't help. Only "ok" may ever be shown as sent. */

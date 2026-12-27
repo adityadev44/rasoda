@@ -26,7 +26,9 @@ test("a refresh comes back to the same screen, and Start over clears it", async 
   await tap(page, "Undo");
   await page.reload();
   await tap(page, "Ask me again next time");
-  await tap(page, "Start over");
+  await tap(page, "Menu");
+  await tap(page, /^Start over/);
+  await tap(page, "Yes, start over");
   await page.reload();
   await sees(page, "Order ₹455");
 });

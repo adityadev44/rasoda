@@ -53,3 +53,9 @@ it("tells her what the store doesn't have", () => {
   expect(run(cookStart(), { type: "talk" }, said("ande khatam"))).toMatchObject({ step: "unsold", missing: ["ande"] });
   expect(run(cookStart(), { type: "talk" }, said("ande khatam aur doodh khatam"))).toMatchObject({ step: "check", ids: [["milk", 1]], missing: ["ande"] });
 });
+it("says the order arrived, unless she has sent a new list since", () => {
+  const s = run(cookSent(0), reply("coming", [["dal", 1]]), reply("delivered", [["dal", 1]]));
+  expect([s.step, s.ids, cookLoad(cookSave(s))?.step]).toEqual(["delivered", [["dal", 1]], "delivered"]);
+  const waiting = cookSent(0);
+  expect(run(waiting, reply("delivered", [["dal", 1]]))).toBe(waiting);
+});

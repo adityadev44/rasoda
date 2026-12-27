@@ -1,7 +1,7 @@
 /* The words Rashi hears and reads, in Devanagari, because Roman letters make a Hindi voice sound wrong. */
 import { P, qty } from "./catalogue";
 
-export type Reply = "coming" | "cancelled" | "sent" | "later" | "unseen" | "missed";
+export type Reply = "coming" | "delivered" | "cancelled" | "sent" | "later" | "unseen" | "missed";
 
 const COUNT = ["शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस"];
 const PART: Record<string, string> = { "0.5": "आधा", "1.5": "डेढ़", "2.5": "ढाई" };
@@ -20,6 +20,7 @@ export const spokenList = (lines: { productId: string; packs: number }[]) => lin
 
 export const SPOKEN: Record<Reply, string> = {
   coming: "आ रहा है, आठ मिनट में।",
+  delivered: "सामान आ गया।",
   cancelled: "दाल अब नहीं आ रही।",
   sent: "कोकिलाबेन को भेज दिया।",
   later: "अभी नहीं। कोकिलाबेन बाद में देखेंगी।",

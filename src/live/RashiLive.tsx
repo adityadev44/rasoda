@@ -15,11 +15,12 @@ import { understand } from "./understand";
 const PIC: Partial<Record<Step, { w: number; box: string; line: number; p: string; f: string }>> & { sent: { w: number; box: string; line: number; p: string; f: string } } = {
   sent: { w: 150, box: "0 0 100 100", line: 7, p: "M10 52L90 12L62 90L46 60z M46 60L90 12", f: "" },
   coming: { w: 225, box: "0 0 150 100", line: 7, p: "M36 90a13 13 0 1 0 0-26a13 13 0 1 0 0 26z M116 90a13 13 0 1 0 0-26a13 13 0 1 0 0 26z M49 78h30c8 0 9-9 12-16l5-10 M103 78c-1-12-6-30-13-52h-13 M54 56h36", f: "M14 20h40v30H14z" },
+  delivered: { w: 150, box: "0 0 100 100", line: 9, p: "M14 54l24 24L86 24", f: "" },
   later: { w: 150, box: "0 0 100 100", line: 7, p: "M50 90a40 40 0 1 0 0-80a40 40 0 1 0 0 80z M50 26v26l17 11", f: "" },
   cancelled: { w: 150, box: "0 0 100 100", line: 9, p: "M16 16l68 68M84 16L16 84", f: "" },
   unseen: { w: 150, box: "0 0 100 100", line: 7, p: "M10 42c20 30 60 30 80 0 M22 56l-8 12 M41 65l-4 14 M59 65l4 14 M78 56l8 12", f: "" },
 };
-const SAY: Partial<Record<Step, string>> = { sent: "कोकिलाबेन को भेज दिया।", coming: "आ रहा है।", cancelled: "दाल अब नहीं आ रही।", later: "अभी नहीं। कोकिलाबेन बाद में देखेंगी।", unseen: "कोकिलाबेन ने अभी देखा नहीं है।" };
+const SAY: Partial<Record<Step, string>> = { sent: "कोकिलाबेन को भेज दिया।", coming: "आ रहा है।", delivered: "सामान आ गया।", cancelled: "दाल अब नहीं आ रही।", later: "अभी नहीं। कोकिलाबेन बाद में देखेंगी।", unseen: "कोकिलाबेन ने अभी देखा नहीं है।" };
 const lines = (s: Cook) => s.ids.map(([productId, packs]) => ({ productId, packs }));
 /** Below this height the screen shrinks to fit, so no button is ever cut off. */
 const TALL = 720;
@@ -166,7 +167,7 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
 
   /* The prototype's renderVals(), fed by the real state. */
   function values() {
-    const on = s.step === "listening", talk = on || ["idle", "working", "missed", "unsold", "blocked"].includes(s.step), check = s.step === "check", go_ = s.step === "coming";
+    const on = s.step === "listening", talk = on || ["idle", "working", "missed", "unsold", "blocked"].includes(s.step), check = s.step === "check", go_ = s.step === "coming", here = s.step === "delivered";
     const all: [string, number][] = [...s.ids, ...(go_ ? s.gone : []).map((id) => [id, 0] as [string, number])], n = all.length;
     const size = n === 1 ? 130 : n === 2 ? (check ? 132 : 100) : n > 6 ? 50 : 78, pic = PIC[s.step] ?? PIC.sent;
     const still = typeof matchMedia !== "undefined" && ready && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -186,7 +187,7 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
       })),
       // A long list can scroll, so "गलत है" always stays on screen.
       itemsStyle: `display:grid;gap:12px;grid-template-columns:repeat(${Math.min(n, 3)},minmax(0,1fr));${n > 2 ? "" : check ? "min-height:300px" : "min-height:200px"}${n > 3 ? "min-height:120px;overflow-y:auto" : ""}`,
-      say: words, sub: go_ ? "8 मिनट में" + (s.gone.length ? "। " + s.gone.map((id) => P[id].h).join(", ") + " नहीं।" : "।") : check && s.missing.length ? spokenMissing(s.missing) : "", sayStyle: `font-size:${go_ ? 52 : check ? (n > 6 ? 22 : 26) : 32}px;line-height:${go_ ? 62 : check ? (n > 6 ? 30 : 36) : 42}px;font-weight:${check ? 700 : 800};text-align:left`,
+      say: words, sub: go_ ? "8 मिनट में" + (s.gone.length ? "। " + s.gone.map((id) => P[id].h).join(", ") + " नहीं।" : "।") : check && s.missing.length ? spokenMissing(s.missing) : "", sayStyle: `font-size:${go_ ? 52 : here ? 44 : check ? (n > 6 ? 22 : 26) : 32}px;line-height:${go_ ? 62 : here ? 54 : check ? (n > 6 ? 30 : 36) : 42}px;font-weight:${check ? 700 : 800};text-align:left`,
       waves: loud ? "M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" : "M15 9.2a4 4 0 0 1 0 5.6",
       barStyle: `height:100%;border-radius:7px;background:#14161F;width:${(s.left / COUNTDOWN) * 100}%;transition:width .9s linear`,
       wrong: mic,

@@ -21,5 +21,7 @@ export default defineConfig({
   },
   webServer: live ? undefined : { command: "npm run build && npx next start -p 3100", url: "http://localhost:3100",
     // Local checks never spend AI credit. The real AI is checked on the live site, by live.spec.ts.
-    env: { SARVAM_API_KEY: "", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "" }, timeout: 240_000, reuseExistingServer: false },
+    env: { SARVAM_API_KEY: "", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "",
+      // Never the live database. Run: eval "$(scripts/test-db.sh)"
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" }, timeout: 240_000, reuseExistingServer: false },
 });

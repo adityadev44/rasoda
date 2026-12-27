@@ -6,9 +6,12 @@ import { P, cap, list, qty, rs } from "@/core/catalogue";
 import { addDays, indiaDay, longDay } from "@/core/dates";
 import { MISSED, WORKING, cartTotal, fresh, live, load, next, phrase, price, save, type Event, type Home, type Told } from "@/core/home";
 import type { ToOwner } from "@/core/messages";
+import { ARRIVES } from "@/core/stage";
 import { NOTES, replySounds, spokenReply } from "@/core/replies";
 import { KokilabenView } from "@/ui/KokilabenView";
-import { follow, homeCode, newId, post, store } from "./link";
+import { HomeSheet } from "./HomeSheet";
+import { keeper } from "./keep";
+import { ask, follow, homeCode, newId, post, store } from "./link";
 import { listen, type Ear } from "./listen";
 import { getVoice, hush, say, unlock } from "./say";
 import { understand } from "./understand";
@@ -43,12 +46,15 @@ export function KokilabenLive(props: OwnerProps) {
   /** Goes up whenever a tap makes an answer that is still on its way out of date. */
   const turn = useRef(0);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const keep = useRef<ReturnType<typeof keeper> | null>(null);
+  /** "Start over" is still clearing the server. An order waits for it. */
+  const clearing = useRef<Promise<unknown>>(Promise.resolve());
   const s = ref.current;
 
   const go = (ev: Event) => {
     const was = ref.current, now = (ref.current = next(was, ev));
     if (now === was) return now;
-    if (code.current) store.set(`rasoda:${code.current}`, save(now));
+    if (code.current) { store.set(`rasoda:${code.current}`, save(now)); keep.current?.changed(); }
     draw();
     return now;
   };
@@ -58,10 +64,13 @@ export function KokilabenLive(props: OwnerProps) {
   const quietEar = () => { turn.current++; ear.current?.cancel(); ear.current = null; setLoud(null); };
 
   /** Two phones share a code, or Rashi's page has been opened on this device. */
-  const linked = () => !!props.code || !!store.get("rasoda:cook");
+  const linked = () => !!props.code || ref.current.linked || !!store.get("rasoda:cook");
+  /** On /both the home is only this browser's, but its orders still need a name of their own. */
+  const shop = () => { if (!notify) return code.current; const kept = store.get("rasoda:both") ?? newId().slice(0, 18); store.set("rasoda:both", kept); return kept; };
 
   // Come back to the same screen after a refresh.
   useEffect(() => {
+    const known = !!props.code || !!store.get("rasoda:home");
     code.current = homeCode(props.code);
     const kept = load(store.get(`rasoda:${code.current}`));
     const day = indiaDay();
@@ -72,13 +81,21 @@ export function KokilabenLive(props: OwnerProps) {
       // Taken once, so a refresh comes back to where she was.
       const url = new URL(location.href); url.searchParams.delete("note"); history.replaceState(history.state, "", url);
     }
-    shown.current = ref.current;
-    document.getElementById("rasoda-wait")?.remove();
-    setReady(true);
-    draw();
+    // What Rashi was told was once counted outside the screen.
+    const told = Number(store.get(`rasoda:${code.current}:told`)) || 0;
+    if (told > ref.current.toldTo) ref.current = { ...ref.current, toldTo: told };
+    const open = () => { shown.current = ref.current; document.getElementById("rasoda-wait")?.remove(); setReady(true); draw(); };
+    const mine = notify ? null : (keep.current = keeper(code.current, () => ref.current,
+      (got) => { quietEar(); ref.current = { ...got, sheet: ref.current.sheet, query: ref.current.query }; store.set(`rasoda:${code.current}`, save(got)); draw(); },
+      (left) => go({ type: "left", left })));
+    // A home this device hasn't seen waits for the server. Otherwise she sees her own copy at once.
+    const look = known ? mine?.pull() : undefined;
+    if (kept || !look) open(); else void Promise.race([look, new Promise((r) => setTimeout(r, 3000))]).then(open);
+    const back = () => { if (!document.hidden) void mine?.pull(); };
+    document.addEventListener("visibilitychange", back);
     void getVoice();
     const all = timers.current;
-    return () => { quietEar(); hush(); Object.values(all).forEach(clearTimeout); };
+    return () => { mine?.stop(); document.removeEventListener("visibilitychange", back); quietEar(); hush(); Object.values(all).forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -93,15 +110,40 @@ export function KokilabenLive(props: OwnerProps) {
     const day = indiaDay();
     (async () => {
       try {
-        const r = await fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(12_000), body: JSON.stringify({ id: p.id, home: code.current, lines: p.lines, expectedTotal: p.total }) });
+        await clearing.current;
+        const r = await fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(12_000), body: JSON.stringify({ id: p.id, home: shop(), lines: p.lines, expectedTotal: p.total }) });
         const got = await r.json();
         if (r.ok) go({ type: "ordered", id: p.id, lines: got.order.lines, total: got.order.total, today: day });
-        else if (r.status === 409) go({ type: "repriced", id: p.id, lines: got.lines });
+        else if (r.status === 409) go({ type: "repriced", id: p.id, lines: got.lines, left: got.left });
         else throw new Error();
       } catch { go({ type: "orderFailed", id: p.id }); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
+
+  // The order arrives, counted from when it was placed, also after a refresh.
+  const coming = ready && !s.delivered && (s.mode === "placed" || (s.mode === "auto" && s.own)) ? s.placedAt : 0;
+  useEffect(() => {
+    if (!coming) return;
+    const t = setTimeout(() => go({ type: "delivered" }), Math.min(ARRIVES, Math.max(0, coming + ARRIVES - Date.now())));
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coming]);
+
+  // Undo also cancels the order in the store. It keeps trying until that is done.
+  const undone = ready ? s.toCancel : "";
+  useEffect(() => {
+    if (!undone) return;
+    let over = false, t: ReturnType<typeof setTimeout>;
+    const cancel = async () => {
+      const got = await ask("/api/order", "DELETE", { home: shop(), id: undone });
+      if (over) return;
+      if (got) { go({ type: "cancelSent" }); void keep.current?.pull(); } else t = setTimeout(cancel, 10_000);
+    };
+    void cancel();
+    return () => { over = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [undone]);
 
   // What Rashi is told, once each and in order.
   const lastTold = ready ? (s.told.at(-1)?.n ?? 0) : 0;
@@ -109,13 +151,11 @@ export function KokilabenLive(props: OwnerProps) {
   const tellRashi = async () => {
     if (telling.current || (!notify && !linked())) return;
     telling.current = true;
-    const key = `rasoda:${code.current}:told`;
-    for (let done = Number(store.get(key)) || 0; ;) {
-      const t = ref.current.told.find((x) => x.n > done);
+    for (;;) {
+      const t = ref.current.told.find((x) => x.n > ref.current.toldTo);
       if (!t) break;
       if (notify) notify(t); else if ((await post(code.current, "cook", { type: t.type, ids: t.ids, gone: t.gone })) === "again") break;
-      done = t.n;
-      store.set(key, String(done));
+      go({ type: "toldTo", n: t.n });
     }
     telling.current = false;
   };
@@ -125,13 +165,14 @@ export function KokilabenLive(props: OwnerProps) {
   const receive = (m: ToOwner, seq?: number) => {
     const day = indiaDay();
     quietEar(); hush();
-    go({ type: "incoming", id: newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio, seq });
+    // The same list gives the same order id on every phone, so it can't be ordered twice.
+    go({ type: "incoming", id: seq ? `list-${seq}` : newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio, seq });
   };
   useEffect(() => {
     if (!ready || notify || !linked()) return;
     return follow<ToOwner>(code.current, "owner", (all) => all.forEach((m) => receive(m.message, m.seq)), { from: Math.max(ref.current.seq, Number(store.get(`rasoda:${code.current}:owner:seq`)) || 0), tick: () => void tellRashi() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, props.code]);
+  }, [ready, props.code, s.linked]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready && incoming) receive(incoming); }, [ready, incoming]);
 
@@ -203,8 +244,8 @@ export function KokilabenLive(props: OwnerProps) {
       storeStyle: `box-sizing:border-box;display:flex;flex-direction:column;gap:16px;${wide ? "flex:999 1 560px;min-width:0;padding:24px 28px 40px" : "padding:18px 16px 40px"}`,
       gridStyle: `display:grid;gap:18px 14px;grid-template-columns:repeat(auto-fill,minmax(${wide ? 168 : 150}px,1fr))`,
       autoStyle: `display:flex;flex-direction:column;gap:14px;color:#fff;padding:${wide ? "56px 0 40px" : "44px 6px 60px"}`,
-      told: "“Aa raha hai, 8 minute mein." + (gone.length ? " " + cap(gone.map((id) => P[id].s).join(", ")) + " nahi." : "") + "”",
-      placedSub: rs(v.placedTotal) + ". Arriving in 8 minutes.",
+      told: v.delivered ? "“Saamaan aa gaya.”" : "“Aa raha hai, 8 minute mein." + (gone.length ? " " + cap(gone.map((id) => P[id].s).join(", ")) + " nahi." : "") + "”",
+      placedSub: rs(v.placedTotal) + (v.delivered ? ". Demo time is sped up." : ". Arriving in 8 minutes."),
       offerText: dal ? `Toor dal, ${qty("dal", dal.packs)}, ${rs(price(v, "dal") * dal.packs)}. At most once a week.` : "",
       autoTitle: `Dal is on its way. ${rs(v.placedTotal)}.`,
       dateText: longDay(addDays(today, 7 * (v.week - 1))),
@@ -219,7 +260,7 @@ export function KokilabenLive(props: OwnerProps) {
       cardSub: cook ? "Your cart is ready." : "Ready when you are.",
       quote: `“${sent}”`, playIcon: v.playing === "note" ? ICON.stop : ICON.play, replyIcon: v.playing === "reply" ? ICON.stop : ICON.play,
       play: () => sound("note", example ? { text: example[1].spoken, files: [`note-${example[0]}`] } : { text: sent, tapes: v.tapes }),
-      playReply: () => sound("reply", { text: spokenReply("coming", gone), files: replySounds("coming", gone), ask: { reply: "coming", gone } }),
+      playReply: () => sound("reply", v.delivered ? { text: spokenReply("delivered"), files: replySounds("delivered"), ask: { reply: "delivered", gone: [] } } : { text: spokenReply("coming", gone), files: replySounds("coming", gone), ask: { reply: "coming", gone } }),
       lines: v.lines.map((l) => ({
         art: P[l.productId].art, label: P[l.productId].n + ", " + qty(l.productId, l.packs), price: rs(price(v, l.productId) * l.packs), packs: l.packs, reason: l.flash ?? l.reason,
         open: v.open === l.productId && !l.gone,
@@ -241,15 +282,19 @@ export function KokilabenLive(props: OwnerProps) {
       laterText: cook ? "Not now" : "Empty cart",
       notNow: () => tap({ type: "notNow" }),
       reopen: () => tap({ type: "reopen" }),
-      placedTitle: cap(list(names)) + (names.length === 1 && !/s$/.test(names[0]) ? " is" : " are") + " on the way.",
+      placedTitle: cap(list(names)) + (v.delivered ? " delivered." : (names.length === 1 && !/s$/.test(names[0]) ? " is" : " are") + " on the way."),
       offer: v.offer, always: () => tap({ type: "always" }), keepAsking: () => tap({ type: "keepAsking" }),
-      canSkip: v.mode === "placed" && !v.offer && !v.ended,
+      canSkip: v.mode === "placed" && !v.offer && !v.ended && !v.own,
       savedText: v.rules.length ? "Next time she asks, dal will just come." : "Okay. You'll be asked every time.",
       savedStyle: `margin:4px 4px 0;font-size:17px;line-height:23px;color:#fff;display:${v.offered ? "block" : "none"}`,
       nextWeek: () => tap({ type: "nextWeek", id: newId(), today: indiaDay() }),
       undo: () => tap({ type: "undo" }),
       canStop: !v.stopped, stopped: v.stopped, stopRule: () => tap({ type: "stopRule" }),
-      restart: () => { settle(); tap({ type: "restart", today: indiaDay() }); },
+      menuText: notify ? "Start over" : "Menu",
+      openMenu: () => { if (notify) { settle(); tap({ type: "restart", today: indiaDay() }); clearing.current = ask(`/api/state/${shop()}`, "DELETE"); return; } quietEar(); if (ref.current.listening) go({ type: "stopListening" }); go({ type: "sheet", sheet: "menu" }); },
+      sheet: v.sheet && !notify ? <HomeSheet sheet={v.sheet} code={code.current} linked={v.linked} own={v.own} go={(sheet) => go({ type: "sheet", sheet })}
+        onLink={() => go({ type: "linked" })} onOwn={() => go({ type: "own" })} onAgain={(again) => { unlock(); go({ type: "again", lines: again }); }}
+        onClear={() => { settle(); tap({ type: "restart", today: indiaDay() }); clearing.current = ask(`/api/state/${code.current}`, "DELETE"); }} /> : null,
       why: v.why, openWhy: () => go({ type: "why", open: true }), closeWhy: () => go({ type: "why", open: false }),
       whyRows: how(v).rows,
       query: v.query, search: (e: ChangeEvent<HTMLInputElement>) => go({ type: "search", text: e.target.value }), noMatch: !found.length,
