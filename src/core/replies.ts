@@ -29,6 +29,9 @@ export const SPOKEN: Record<Reply, string> = {
 export const notComing = (id: string) => `${P[id].h} नहीं।`;
 export const spokenReply = (reply: Reply, gone: string[] = []) => [SPOKEN[reply], ...(reply === "coming" ? gone.map(notComing) : [])].join(" ");
 
+/** "अंडे दुकान में नहीं है।" */
+export const spokenMissing = (words: string[]) => `${words.join(", ")} दुकान में नहीं है।`;
+
 /** The three notes that come with the demo, and how a Hindi voice should say them. */
 export const NOTES = {
   first: { quote: "Dal khatam. Paneer bhi, chhe log hain.", spoken: "दाल ख़त्म। पनीर भी, छह लोग हैं।" },

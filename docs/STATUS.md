@@ -52,13 +52,16 @@ None.
 - Local `npm run e2e` runs with no AI keys, so it is free and repeatable. The real AI is checked on the live site.
 
 - Something the store doesn't have is named in her own word: "ande" stays "ande". With no AI, code still names it if the words clearly ask for it.
-- On Rashi's phone, a list with only items the store doesn't have still shows "फिर से बोलिए". The new sentence is on Kokilaben's screen.
+- On Rashi's phone, "ande दुकान में नहीं है।" says what the store doesn't have. A list with only such items isn't sent.
+- A second list adds to one that isn't ordered yet. Asking for the same thing twice is one line, and the bigger amount wins. The example note makes way for the first real list.
+- A code that can't work shows "This link doesn't work". Lists wait 14 days for a phone that is off.
 
 ## Design changes
 None. Keep it that way.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Proper app, step 1, Claude Code: a bad link never says sent, lists add up, Rashi hears what isn't sold. Checked: 206 unit tests, 50 local browser checks.
 - Owner's fixes, Claude Code: (1) code checks every AI pick against the product's names, (2) "We don't have eggs yet.", (3) Rashi's first note was really read once by Sarvam, and the sheet shows the models and ₹0.04, (4) a number of people sets the amount. Checked: 198 unit tests, build, all local browser checks, `check-ai.mjs`, 12 clips still 11 right. Odd: the AI used to leave out unsold items, and once dropped the milk said with them. Fixed in the prompt. Its answers vary between calls, so the first push missed "Add a dozen eggs please" on the live site. Code now fills any gap. Asking the AI to list items first was tried and dropped, because it broke tomatoes. For four people it also returned an amount of 4, which code now ignores.
 - F2, Claude Code: the full live run passed, 46 of 46 in one run, real AI voice included, with no app or test changes. It took three full tries: the first had 3 failures and the second stopped at 1. Those failures are the dead connections described under "Browser checks pending". Checked: `npm run check`, Vercel's request log around the failures (no server errors), and 25 repeats of Rashi's send (all sent, one after 23 s).
 - F2, Claude Code: a fresh clone passes `npm ci`, check and all 44 browser checks once `.env.local` is in place (10 need Redis). Live voice passes. In the full live run 39 passed and 7 failed: the six width checks in `break.spec.ts` and the date check in `flows.spec.ts`. At least the 320 width failure was a console error the test itself causes on the live site (it blocks `/api/interpret`), so that one address is no longer counted. The date check was a page load that timed out. Run again alone, three at a time: date, 320, 390, 430 and 1280 pass; 375 (a tap timed out) and 768 (words didn't appear) failed, cause not known, then both passed one at a time. So every live check has passed at least once, but not all in one run. All six widths pass locally.

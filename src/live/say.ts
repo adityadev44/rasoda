@@ -8,10 +8,10 @@ export type Said = {
   text: string;
   /** Names in public/audio, played one after another. Used only if all of them exist. */
   files?: string[];
-  /** A recording to play, such as Rashi's own note. */
-  recording?: string | null;
+  /** Recordings to play one after another, such as Rashi's own notes. */
+  tapes?: string[];
   /** What to ask /api/speak for. The server builds the words itself. */
-  ask?: { lines: { productId: string; packs: number }[] } | { reply: string; gone: string[] };
+  ask?: { lines: { productId: string; packs: number }[]; missing?: string[] } | { missing: string[] } | { reply: string; gone: string[] };
 };
 
 let asked: Promise<Voice> | undefined;
@@ -82,8 +82,11 @@ export async function say(what: Said, end: () => void = () => {}) {
   const mine = turn, current = () => mine === turn;
   const finish = () => { if (current()) { cancel = undefined; end(); } };
 
-  if (what.recording && (await play(what.recording))) return finish();
-  if (!current()) return;
+  if (what.tapes?.length) {
+    let good = true;
+    for (const tape of what.tapes) { good = (await play(tape)) && good; if (!current()) return; }
+    if (good) return finish();
+  }
   if (what.files?.length && what.files.every((f) => FILES.includes(f))) {
     let good = true;
     for (const f of what.files) { good = good && (await play(`/audio/${f}.mp3`)); if (!current()) return; }

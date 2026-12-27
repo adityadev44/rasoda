@@ -118,3 +118,44 @@ test("both on one screen, with no link to the server", async ({ page }) => {
   await sees(page, /Milk/);
   await sees(page, "Order ₹66");
 });
+
+test("a link that can't work says so, and never says sent", async ({ page }) => {
+  for (const bad of ["abc", "this-code-is-much-too-long-to-work", "no spaces allowed"]) {
+    await page.goto(`/cook?h=${encodeURIComponent(bad)}`);
+    await sees(page, "यह लिंक अब नहीं चलता");
+    await page.goto(`/?h=${encodeURIComponent(bad)}`);
+    await sees(page, "This link doesn't work");
+  }
+});
+test("two phones: three lists in a row all arrive, through a lost network and a refresh", async ({ browser }) => {
+  const { cook, owner } = await home(browser, ["dahi khatam", "aloo khatam", "doodh khatam"]);
+  await tap(cook, mic);
+  await sees(cook, "कोकिलाबेन को भेज दिया।");
+  await sees(owner, "Order ₹45");
+  await owner.context().setOffline(true);
+  await tap(cook, again);
+  await sees(cook, "आलू एक किलो।");
+  await sees(cook, "कोकिलाबेन को भेज दिया।");
+  await tap(cook, again);
+  await sees(cook, "दूध एक लीटर।");
+  await sees(cook, "कोकिलाबेन को भेज दिया।");
+  await owner.context().setOffline(false);
+  await expect(button(owner, "Order ₹145")).toBeVisible({ timeout: 25_000 });
+  await owner.reload();
+  await sees(owner, "Order ₹145");
+  await owner.waitForTimeout(3000);
+  await sees(owner, "Order ₹145");
+  await tap(owner, "Order ₹145");
+  await sees(cook, "आ रहा है।");
+});
+test("she hears what the store doesn't have", async ({ page }) => {
+  await recogniser(page, ["ande khatam", "ande khatam aur doodh khatam"]);
+  await hindiVoice(page);
+  await page.goto("/cook");
+  await tap(page, mic);
+  await sees(page, "ande दुकान में नहीं है।");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("ande दुकान में नहीं है।");
+  await tap(page, mic);
+  await sees(page, "दूध एक लीटर।");
+  await sees(page, "ande दुकान में नहीं है।");
+});

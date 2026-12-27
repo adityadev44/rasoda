@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { UNSEEN, cookLoad, cookNext, cookSave, cookSent, cookStart, type Cook, type CookEvent } from "./cook";
 import { match } from "./matcher";
+import { read } from "./names";
 import type { ToCook } from "./messages";
 
 const run = (s: Cook, ...events: CookEvent[]) => events.reduce(cookNext, s);
@@ -46,4 +47,9 @@ it("saves what was sent, and never a half-spoken list", () => {
   expect(cookLoad(cookSave(s))).toEqual(s);
   expect(cookLoad(cookSave(run(s, { type: "talk" })))?.step).toBe("idle");
   for (const bad of [null, "{", "null", '{"version":0}']) expect(cookLoad(bad)).toBeNull();
+});
+it("tells her what the store doesn't have", () => {
+  const said = (text: string): CookEvent => ({ type: "heard", said: { text, changes: read(text), source: "matcher", model: "", heardBy: "browser", costPaise: 0 } });
+  expect(run(cookStart(), { type: "talk" }, said("ande khatam"))).toMatchObject({ step: "unsold", missing: ["ande"] });
+  expect(run(cookStart(), { type: "talk" }, said("ande khatam aur doodh khatam"))).toMatchObject({ step: "check", ids: [["milk", 1]], missing: ["ande"] });
 });

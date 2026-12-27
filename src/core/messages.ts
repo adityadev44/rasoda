@@ -4,6 +4,12 @@ import { Interpretation } from "./changes";
 import { known } from "./products";
 
 export const CODE = /^[a-z0-9-]{6,20}$/;
+/** The code in a link: none, a good one, or null if it can't be one. Phones like to add capitals and spaces. */
+export function codeIn(asked: string | string[] | undefined): string | undefined | null {
+  if (asked === undefined) return undefined;
+  const code = String(asked).trim().toLowerCase();
+  return CODE.test(code) ? code : null;
+}
 const pid = z.string().refine(known);
 
 /** Rashi's list. Kokilaben's phone works out the cart from the changes, with its own prices. */

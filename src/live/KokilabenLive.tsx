@@ -113,7 +113,7 @@ export function KokilabenLive(props: OwnerProps) {
     for (let done = Number(store.get(key)) || 0; ;) {
       const t = ref.current.told.find((x) => x.n > done);
       if (!t) break;
-      if (notify) notify(t); else if (!(await post(code.current, "cook", { type: t.type, ids: t.ids, gone: t.gone }))) break;
+      if (notify) notify(t); else if ((await post(code.current, "cook", { type: t.type, ids: t.ids, gone: t.gone })) === "again") break;
       done = t.n;
       store.set(key, String(done));
     }
@@ -122,14 +122,14 @@ export function KokilabenLive(props: OwnerProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (lastTold) void tellRashi(); }, [lastTold]);
 
-  const receive = (m: ToOwner) => {
+  const receive = (m: ToOwner, seq?: number) => {
     const day = indiaDay();
     quietEar(); hush();
-    go({ type: "incoming", id: newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio });
+    go({ type: "incoming", id: newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio, seq });
   };
   useEffect(() => {
     if (!ready || notify || !linked()) return;
-    return follow<ToOwner>(code.current, "owner", (all) => { const m = all.findLast((x) => x.type === "list"); if (m) receive(m); }, () => void tellRashi());
+    return follow<ToOwner>(code.current, "owner", (all) => all.forEach((m) => receive(m.message, m.seq)), { from: Math.max(ref.current.seq, Number(store.get(`rasoda:${code.current}:owner:seq`)) || 0), tick: () => void tellRashi() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.code]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,7 +218,7 @@ export function KokilabenLive(props: OwnerProps) {
       cardTitle: cook ? "Rashi, your cook, sent a voice note" : "Your cart",
       cardSub: cook ? "Your cart is ready." : "Ready when you are.",
       quote: `“${sent}”`, playIcon: v.playing === "note" ? ICON.stop : ICON.play, replyIcon: v.playing === "reply" ? ICON.stop : ICON.play,
-      play: () => sound("note", example ? { text: example[1].spoken, files: [`note-${example[0]}`] } : { text: sent, recording: v.recording }),
+      play: () => sound("note", example ? { text: example[1].spoken, files: [`note-${example[0]}`] } : { text: sent, tapes: v.tapes }),
       playReply: () => sound("reply", { text: spokenReply("coming", gone), files: replySounds("coming", gone), ask: { reply: "coming", gone } }),
       lines: v.lines.map((l) => ({
         art: P[l.productId].art, label: P[l.productId].n + ", " + qty(l.productId, l.packs), price: rs(price(v, l.productId) * l.packs), packs: l.packs, reason: l.flash ?? l.reason,

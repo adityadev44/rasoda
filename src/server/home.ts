@@ -1,14 +1,14 @@
-/* Carries messages between two phones. They last a day, and Rashi's recording an hour. */
+/* Carries messages between two phones. They last two weeks, so a phone that was off still gets them, and Rashi's recording an hour. */
 import type { ToCook, ToOwner } from "../core/messages";
 import { redis } from "./redis";
 
-const DAY = 86_400, HOUR = 3600;
+const KEPT = 14 * 86_400, HOUR = 3600;
 // Numbers come from the clock, so they keep rising even if Redis forgets everything.
 const PUSH = `local n = math.max(tonumber(redis.call('get', KEYS[1]) or '0') + 1, tonumber(ARGV[1]))
-redis.call('set', KEYS[1], string.format('%.0f', n), 'EX', ${DAY})
+redis.call('set', KEYS[1], string.format('%.0f', n), 'EX', ${KEPT})
 redis.call('rpush', KEYS[2], string.format('%.0f', n) .. '|' .. ARGV[2])
 redis.call('ltrim', KEYS[2], -50, -1)
-redis.call('expire', KEYS[2], ${DAY})
+redis.call('expire', KEYS[2], ${KEPT})
 if ARGV[3] ~= '' then redis.call('set', KEYS[3] .. string.format('%.0f', n), ARGV[3], 'EX', ${HOUR}) end
 return string.format('%.0f', n)`;
 
@@ -25,9 +25,8 @@ export async function since(code: string, to: "owner" | "cook", after: number) {
   const got = await redis(async (r) => {
     const [seq, all] = await Promise.all([r.get(seqKey), r.lrange(listKey, 0, -1)]);
     const fresh = all.map((line) => ({ seq: Number(line.slice(0, line.indexOf("|"))), message: JSON.parse(line.slice(line.indexOf("|") + 1)) })).filter((m) => m.seq > after);
-    // Only the newest list is ever played, so only its recording is fetched.
-    const last = fresh.at(-1);
-    if (last?.message.type === "list") last.message.audio = await r.get(audioKey + last.seq);
+    const lists = fresh.filter((m) => m.message.type === "list").slice(-5);
+    if (lists.length) (await r.mget(lists.map((m) => audioKey + m.seq))).forEach((audio, i) => { lists[i].message.audio = audio; });
     return { messages: fresh, seq: Number(seq ?? 0) };
   });
   return got && got.value;

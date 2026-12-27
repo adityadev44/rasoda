@@ -230,7 +230,7 @@ Visitors never see this. It adds nothing to any screen.
 - A code is 6 to 20 characters: a to z, 0 to 9 and hyphen. Without `h`, `/` makes a random code and keeps it on that device.
 
 When Rashi sends a new list:
-- It replaces her earlier list. Anything Kokilaben added herself stays on the card.
+- It adds to her earlier list if that isn't ordered yet. Anything Kokilaben added or removed herself stays that way.
 - The card opens again, with Rashi's exact words as the quote.
 - The play button plays Rashi's own recording. It is kept for 1 hour so this works, then deleted. If it has gone, the app reads her words aloud instead.
 - If every item has an Always rule and passes its limits, the silent order screen (5.4) appears instead of a card.
@@ -430,7 +430,7 @@ All bodies are checked with Zod. All money in the app is whole rupees. AI cost i
 | `GET /api/home/CODE?to=cook&after=SEQ` | | `{messages, seq}`. Asked every 2 seconds while the page is visible |
 
 - Failures return `{error}`: `empty`, `too_long`, `limit`, `busy` or `bad_request`, with a matching status. Never a stack trace.
-- Messages last 24 hours. Rashi's recording lasts 1 hour. If Redis is down, `/api/home` returns 503 and the screens carry on.
+- Messages last 14 days. Rashi's recording lasts 1 hour. If Redis is down, `/api/home` returns 503 and the screens carry on.
 - `/api/order` keeps the order under its id for 24 hours, so a repeat returns the same order. Without Redis it still prices and answers.
 
 ### Which model does what

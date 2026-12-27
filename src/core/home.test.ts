@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { match } from "./matcher";
+import { read } from "./names";
 import { cartTotal, describe as inWords, fresh, live, load, next, phrase, save, type Event, type Home } from "./home";
 
 const T = "2026-12-27";
@@ -174,5 +175,41 @@ describe("saving", () => {
     const old = { ...JSON.parse(save(start())), version: 0 }, odd = JSON.parse(save(start()));
     odd.lines[0].productId = "gold";
     for (const text of [null, "", "{", "null", "[]", JSON.stringify(old), JSON.stringify(odd)]) expect(load(text)).toBeNull();
+  });
+});
+
+describe("Rashi's lists", () => {
+  const list = (text: string, seq?: number): Event => ({ type: "incoming", id: `list-${seq ?? text.length}-id`, today: T, text, changes: read(text), how: "ai", heardBy: "saaras:v4", model: "sarvam-105b", costPaise: 2, recording: `tape ${text}`, seq });
+  it("adds a second list to one that isn't ordered yet", () => {
+    const s = run(start(), list("dahi khatam", 1), list("aloo khatam", 2), list("do litre doodh", 3));
+    expect([cart(s), s.mode, s.seq]).toEqual([[["curd", 1], ["potato", 1], ["milk", 2]], "card", 3]);
+    expect([s.note?.text, s.tapes.length, s.note?.costPaise]).toEqual(["dahi khatam aloo khatam do litre doodh", 3, 6]);
+    expect(s.orig.map((l) => l.productId)).toEqual(["curd", "potato", "milk"]);
+  });
+  it("uses each list once, also after a refresh", () => {
+    const s = run(start(), list("dahi khatam", 7)), back = load(save(s))!;
+    expect(back.seq).toBe(7);
+    expect(run(back, list("dahi khatam", 7))).toBe(back);
+    expect(run(s, { type: "restart", today: T }).seq).toBe(7);
+  });
+  it("keeps what Kokilaben did in between", () => {
+    const s = run(start(), list("dahi aur aloo khatam", 1), { type: "add", id: "bread" }, { type: "drop", id: "potato" }, list("doodh khatam", 2));
+    expect(cart(s).map(([p]) => p)).toEqual(["curd", "milk", "bread"]);
+  });
+  it("doesn't double what was asked twice, and takes back what she takes back", () => {
+    expect(cart(run(start(), list("aloo khatam", 1), list("do kilo aloo chahiye", 2)))).toEqual([["potato", 2]]);
+    expect(cart(run(start(), list("aloo aur dahi khatam", 1), list("aloo nahi chahiye", 2)))).toEqual([["curd", 1]]);
+  });
+  it("keeps every list that comes while an order is going out", () => {
+    const p = run(start(), { type: "order", id: "first-order" }, list("dahi khatam", 1), list("aloo khatam", 2));
+    expect([p.inbox.length, p.seq]).toEqual([2, 0]);
+    expect(cart(run(p, { type: "orderFailed", id: "first-order" }))).toEqual([["curd", 1], ["potato", 1]]);
+  });
+  it("starts a new card once the last one is ordered", () => {
+    expect(cart(run(ordered(run(start(), list("dahi khatam", 1))), list("aloo khatam", 2)))).toEqual([["potato", 1]]);
+  });
+  it("says what isn't sold, even when that's all there was", () => {
+    const s = run(start(), list("hing chahiye", 1));
+    expect([cart(s), s.msg, s.seq]).toEqual([[["dal", 1], ["paneer", 3]], "We don't have hing yet.", 1]);
   });
 });

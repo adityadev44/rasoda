@@ -18,29 +18,38 @@ export function homeCode(asked?: string) {
 
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 
-/** False only if trying again could help. */
-export async function post(code: string, to: "owner" | "cook", message: ToOwner | ToCook) {
+/** "bad" means trying again can't help. Only "ok" may ever be shown as sent. */
+export async function post(code: string, to: "owner" | "cook", message: ToOwner | ToCook): Promise<"ok" | "bad" | "again"> {
   try {
     const r = await fetch(`/api/home/${code}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to, message }), signal: AbortSignal.timeout(10_000) });
-    return r.ok || r.status === 400;
-  } catch { return false; }
+    return r.ok ? "ok" : [400, 404, 410].includes(r.status) ? "bad" : "again";
+  } catch { return "again"; }
 }
 
 /** Asks for new messages every 2 seconds while the page can be seen, and every 10 while the link is down. */
-export function follow<M>(code: string, to: "owner" | "cook", got: (messages: M[], first: boolean) => void, tick?: () => void) {
+export type Follow = {
+  /** The last message this screen has already used. Without it, the last one this device has seen. */
+  from?: number;
+  tick?: () => void;
+  /** The link has been replaced, or never worked. */
+  ended?: () => void;
+};
+export function follow<M>(code: string, to: "owner" | "cook", got: (messages: { seq: number; message: M }[], first: boolean) => void, { from, tick, ended }: Follow = {}) {
   const key = `rasoda:${code}:${to}:seq`;
-  let after = Number(store.get(key)) || 0, first = !after, over = false, timer: ReturnType<typeof setTimeout>;
+  let after = from ?? (Number(store.get(key)) || 0), first = !after, over = false, timer: ReturnType<typeof setTimeout>;
   const ask = async () => {
     clearTimeout(timer);
     let wait = 2000;
     if (!document.hidden) {
       try {
         const r = await fetch(`/api/home/${code}?to=${to}&after=${after}`, { signal: AbortSignal.timeout(10_000) });
+        if (over) return;
+        if (r.status === 404 || r.status === 410) { over = true; ended?.(); return; }
         if (!r.ok) throw new Error();
         const { messages, seq } = (await r.json()) as { messages: { seq: number; message: M }[]; seq: number };
         if (over) return;
         if (seq > after) { after = seq; store.set(key, String(seq)); }
-        if (messages.length) got(messages.map((m) => m.message), first);
+        if (messages.length) got(messages, first);
         first = false;
         tick?.();
       } catch { wait = 10_000; }
