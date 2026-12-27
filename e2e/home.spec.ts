@@ -102,6 +102,27 @@ test("two of her phones: the one used last wins, and neither breaks", async ({ b
   await sees(one, "Order ₹566");
 });
 
+test("a refresh in the middle of a slow save loses nothing", async ({ browser }) => {
+  const one = await phone(browser);
+  await one.goto("/");
+  const home = await homeOf(one);
+  await tap(one, "Add Milk");
+  await one.waitForTimeout(1800);
+  // The save reaches the server, but its answer never gets back, like a phone losing its network.
+  await one.route("**/api/state/*", async (r) => { if (r.request().method() === "PUT") { await r.fetch(); await new Promise((d) => setTimeout(d, 4000)); await r.abort().catch(() => {}); } else await r.continue(); });
+  await tap(one, "Add Curd");
+  await one.waitForTimeout(1500);
+  await tap(one, "Add Bread");
+  await one.waitForTimeout(100);
+  await one.unroute("**/api/state/*");
+  await one.reload();
+  await one.waitForTimeout(2500);
+  await sees(one, "Order ₹616");
+  const two = await phone(browser);
+  await two.goto(`/?h=${home}`);
+  await sees(two, "Order ₹616");
+});
+
 test("stock runs out, and Undo puts it back", async ({ browser, request, baseURL }) => {
   const owner = await phone(browser);
   await owner.goto("/");

@@ -67,6 +67,7 @@ Asked for by the owner on 28 December 2026. The design checks pass unchanged.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Proper app, live check, Claude Code: found on the live site: a refresh while a save was on its way brought back the older screen and lost the last tap. Each save now says which page made it, so a page knows its own. Checked: a new browser test that fails without the fix.
 - Proper app, steps 4 and 5, Claude Code: 100 products, longest name wins, sheets take the keyboard focus, and the real voice test kit. Checked: 232 unit tests, 58 local browser checks, `check-ai.mjs` all right, 32 of 32 new product phrases and 29 of the 30 lines in VOICES.md typed to the real AI (the last one's name was then added). Not checked: real voices and real phones.
 - Proper app, steps 2 and 3, Claude Code: homes, orders and stock in Postgres, Rashi's private link, past orders, delivery. Checked: 222 unit tests, all local browser checks against a throwaway database.
 - Proper app, step 1, Claude Code: a bad link never says sent, lists add up, Rashi hears what isn't sold. Checked: 206 unit tests, 50 local browser checks.

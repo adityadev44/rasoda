@@ -9,28 +9,29 @@ export const isLink = (code: string) => code.startsWith("r-");
 export const isHome = (code: string) => CODE.test(code) && !isLink(code);
 
 /* ---- the saved screen ---- */
-export type Kept = { state: unknown; rev: number };
+/** `by` is the page that saved it, so a page can tell its own save from another phone's. */
+export type Kept = { state: unknown; rev: number; by: string };
 /** The saved home, `none` if there isn't one, or null if the database is away. */
 export async function getHome(code: string): Promise<(Partial<Kept> & { left: Record<string, number> }) | null> {
-  const rows = await db<{ state: unknown; rev: number | null; taken: Record<string, number> | null }>(
-    `select h.state, h.rev, (select jsonb_object_agg(product, packs) from taken where home = $1 and day = $2) taken from (select 1) one left join homes h on h.code = $1`, [code, indiaDay()]);
+  const rows = await db<{ state: unknown; rev: number | null; by: string | null; taken: Record<string, number> | null }>(
+    `select h.state, h.rev, h.state->>'by' by, (select jsonb_object_agg(product, packs) from taken where home = $1 and day = $2) taken from (select 1) one left join homes h on h.code = $1`, [code, indiaDay()]);
   if (!rows) return null;
-  const { state, rev, taken } = rows[0];
-  return { ...(rev ? { state, rev } : {}), left: left(taken ?? {}) };
+  const { state, rev, by, taken } = rows[0];
+  return { ...(rev ? { state, rev, by: by ?? "" } : {}), left: left(taken ?? {}) };
 }
 /** Only what has been touched today, so the answer stays small. */
 export const left = (taken: Record<string, number>) => Object.fromEntries(Object.entries(taken).filter(([id]) => MORE[id]).map(([id, n]) => [id, Math.max(0, MORE[id].stock - n)]));
 
 /** Saves over `rev`. If another phone saved first, gives back that one instead. */
-export async function putHome(code: string, state: string, rev: number): Promise<{ rev: number } | Kept | null> {
+export async function putHome(code: string, state: string, rev: number, by = ""): Promise<{ rev: number } | Kept | null> {
   const saved = await db<{ rev: number }>(
-    rev ? "update homes set state = $2, rev = rev + 1, updated_at = now() where code = $1 and rev = $3 returning rev"
-      : "insert into homes (code, state) select $1, $2 where $3 = 0 on conflict (code) do nothing returning rev", [code, state, rev]);
+    rev ? "update homes set state = $2::jsonb || jsonb_build_object('by', $4::text), rev = rev + 1, updated_at = now() where code = $1 and rev = $3 returning rev"
+      : "insert into homes (code, state) select $1, $2::jsonb || jsonb_build_object('by', $4::text) where $3::int = 0 on conflict (code) do nothing returning rev", [code, state, rev, by]);
   if (!saved) return null;
   if (saved.length) return { rev: saved[0].rev };
-  const now = await db<Kept>("select state, rev from homes where code = $1", [code]);
+  const now = await db<Kept>("select state, rev, coalesce(state->>'by', '') by from homes where code = $1", [code]);
   if (!now) return null;
-  return now[0] ?? putHome(code, state, 0);
+  return now[0] ?? putHome(code, state, 0, by);
 }
 /** "Start over": no past orders, and full shelves. The link to Rashi's phone stays. */
 export const clearHome = async (code: string) => !!(await db("with t as (delete from taken where home = $1) delete from orders where home = $1", [code]));

@@ -17,7 +17,9 @@ describe.skipIf(!url)("the database", () => {
     expect(await putHome(h, b, 1)).toEqual({ rev: 2 });
     expect(await putHome(h, a, 1)).toMatchObject({ rev: 2, state: { week: 2 } });
     expect(await putHome(h, a, 0)).toMatchObject({ rev: 2 });
-    expect(await getHome(h)).toMatchObject({ rev: 2, state: { week: 2 } });
+    expect(await getHome(h)).toMatchObject({ rev: 2, state: { week: 2 }, by: "" });
+    expect(await putHome(h, a, 2, "page-one")).toEqual({ rev: 3 });
+    expect([await getHome(h), await putHome(h, b, 2, "page-two")]).toMatchObject([{ rev: 3, by: "page-one" }, { rev: 3, by: "page-one" }]);
   });
   it("gives one link, and ends the old one when it is replaced", async () => {
     const h = home();
