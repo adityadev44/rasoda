@@ -141,7 +141,12 @@ function amountSaid(id: string, phrase: string) {
 }
 /** "Double", "half", "a bit less", "take one off": the AI says which item, and code does the sum from what is in the cart. */
 export function relative(changes: Change[], text: string, cart: { productId: string; packs: number }[]): Change[] {
-  const phrases = text.split(JOINS).filter((p) => p.trim());
+  // "Aur" is also "more": in "paneer thoda aur badha do", what follows it names no item, so it belongs with the paneer.
+  const phrases: string[] = [], more = new Set<string>();
+  for (const p of text.split(JOINS).filter((p) => p.trim())) {
+    const last = phrases.at(-1);
+    if (last && !things(split(p)).length && things(split(last)).length) { const both = `${last} ${p}`; if (/(^|\s)(aur|और)\s/i.test(text.slice(0, text.lastIndexOf(p)).slice(-5) || "")) more.add(both); phrases[phrases.length - 1] = both; } else phrases.push(p);
+  }
   return changes.map((c) => {
     const id = c.productId;
     if (!id || c.people) return c;
@@ -158,6 +163,7 @@ export function relative(changes: Change[], text: string, cart: { productId: str
     const byThat = words.includes("by") || words.slice(0, Math.max(at, 0)).some((w) => /^\d/.test(w) || Object.hasOwn(NUMBERS, w));
     if (now && at >= 0 && !atLeast && (!said || byThat)) return packs(now + sign * (by ?? 1));
     if (now && at >= 0 && said) return { ...c, action: "set", ...said };
+    if (now && !said && !c.amount && more.has(phrase)) return packs(now + 1);
     return said && !c.amount ? { ...c, ...said } : c;
   });
 }
