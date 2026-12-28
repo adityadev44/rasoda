@@ -28,9 +28,23 @@ group("a dish", () => {
       { name: "lauki ki sabzi", count: 4, of: "people", lacks: "chicken", items: [item("lauki", 0.25, true, "piece"), item("onion", 150)] },
       { name: "roti", count: 4, of: "pieces", lacks: "water", items: [item("atta", 30, true), item("onion", 150), item("soap", 1, true, "piece"), item("gold", 5, true)] },
     ] });
-    expect(two.map((c) => [c.productId, c.amount, c.dish])).toEqual([["lauki", 1, "lauki ki sabzi, 4 people"], ["onion", 1, "lauki ki sabzi, 4 people and 4 roti"], ["atta", 1, "4 roti"]]);
+    expect(two.map((c) => [c.productId, c.amount, c.dish])).toEqual([["lauki", 1, "lauki ki sabzi, 4 people"], ["onion", 1, "lauki ki sabzi, 4 people and 4 roti"], ["attasmall", 1, "4 roti"]]);
     const wild = shopping({ dishes: [{ name: "dal", count: 2, of: "people", lacks: null, items: [item("dal", 90000, true), item("onion", 8, false, "piece"), item("salt", -4)] }] });
     expect(wild.map((c) => [c.productId, c.amount])).toEqual([["dal", 1], ["onion", 1]]);
+  });
+  test("has meat, fish and eggs only when she names them", () => {
+    const dish = (name: string, ...items: ReturnType<typeof item>[]): Recipe => ({ dishes: [{ name, count: 4, of: "people", lacks: null, items }] });
+    const ids = (r: Recipe, text: string) => shopping(r, null, [], text).map((c) => [c.productId, c.amount]);
+    expect(ids(dish("chicken curry", item("chicken", 180, true), item("onion", 50)), "chicken curry banani hai")).toEqual([["chicken", 2], ["onion", 1]]);
+    expect(ids(dish("biryani", item("chicken", 180, true), item("rice", 75, true)), "biryani banani hai")).toEqual([["rice", 1]]);
+    expect(ids(dish("biryani", item("chicken", 180, true), item("rice", 75, true)), "चिकन बिरयानी बनानी है")).toEqual([["chicken", 2], ["rice", 1]]);
+    expect(ids(dish("cake", item("egg", 1, false, "piece"), item("maida", 50, true)), "cake banana hai")).toEqual([["maida", 1]]);
+    expect(ids(dish("omelette", item("egg", 2, true, "piece")), "omelette banana hai")).toEqual([["egg", 2]]);
+  });
+  test("buys the pack that fits, and none if either size is in the cart", () => {
+    const tea: Recipe = { dishes: [{ name: "roti", count: 4, of: "pieces", lacks: null, items: [item("atta", 30, true)] }] };
+    expect(withDish([], shopping(tea), [], [{ productId: "atta" }])).toEqual([]);
+    expect(withDish([], shopping(tea), [], []).map((c) => c.productId)).toEqual(["attasmall"]);
   });
   test("cooks for four when no number was said", () => {
     const one: Recipe = { dishes: [{ name: "kheer", count: 1, of: "people", lacks: null, items: [item("milk", 200, true, "ml"), item("almond", 10), item("cardamom", 1)] }] };
@@ -45,8 +59,8 @@ group("a dish", () => {
     expect(shopping(all, 6).filter((c) => c.check).map((c) => c.productId)).toEqual(["cashew", "oil", "garammasala"]);
   });
   test("says when the main thing isn't sold, and puts nothing in its place", () => {
-    const got = shopping({ dishes: [{ name: "chicken curry", count: null, of: null, lacks: "Chicken", items: [item("brinjal", 200, true), item("onion", 50), item("oil", 10, false, "ml")] }] });
-    expect(got.map((c) => [c.productId ?? c.heard, !!c.check])).toEqual([["onion", false], ["oil", true], ["chicken", false]]);
+    const got = shopping({ dishes: [{ name: "crab curry", count: null, of: null, lacks: "Crab", items: [item("brinjal", 200, true), item("onion", 50), item("oil", 10, false, "ml")] }] });
+    expect(got.map((c) => [c.productId ?? c.heard, !!c.check])).toEqual([["onion", false], ["oil", true], ["crab", false]]);
   });
   test("believes the number she said, and what she has at home", () => {
     const kheer: Recipe = { dishes: [{ name: "kheer", count: 1, of: "people", lacks: null, items: [item("milk", 200, true, "ml"), item("rice", 15, true), item("sugar", 25)] }] };

@@ -21,6 +21,13 @@ export function shelf({ bag, box, bottle, ci }: Kit): Row[] {
   const pouch = (c: string, s: string, mark = "#FFFFFF") => art("M13 12h38l3 44a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z", c, "M45 12h6l3 44a2 2 0 0 1-2 2h-6z", s, "M12 8h40v7H12z", s, ci(31, 36, 11), mark, ci(27, 34, 3) + ci(35, 34, 3) + ci(31, 41, 3), c);
   const bar = (c: string, s: string, m: string) => art("M8 24h48v22a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z", c, "M8 42h48v4a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z", s, "M8 24l6-8h36l6 8z", m, "M18 30h28v6H18z", "#FFFFFF");
   const tube = (c: string, s: string, cap: string) => art("M14 12h36l-6 34H20z", c, "M42 12h8l-6 34h-6z", s, "M22 46h20v12H22z", cap, "M19 20h26l-2 12H21z", "#FFFFFF", "M24 25h16v3H24z", s);
+  const same = art("", "none", "", "none"); // A small pack has the drawing of the big one. See SMALLER.
+  const egg = (x: number, y: number) => `M${x} ${y - 11}c5 0 9 8 9 13a9 9 0 0 1-18 0c0-5 4-13 9-13z`;
+  const eggs = art(egg(21, 25) + egg(43, 25) + egg(32, 22), "#F6E3C8", "M41 15c6 2 9 9 9 14a8 8 0 0 1-8 7c6-6 5-15-1-21z", "#E3C49B", "M8 34h48l-5 20a4 4 0 0 1-4 3H17a4 4 0 0 1-4-3z", "#8E9AA8", "M8 34h48l-1 5H9z", "#A9B4C0", ci(21, 47, 4) + ci(32, 47, 4) + ci(43, 47, 4), "#727E8C");
+  const leg = art("M20 12c12-8 30 2 30 18 0 12-9 18-18 17-5 0-7 2-10 5l-6-6c3-3 4-5 3-10-3-9-6-18 1-24z", "#D98B4A", "M43 14c8 7 9 20 2 27-4 5-9 7-14 6 13-4 18-19 12-33z", "#B4662A", "M16 46l6 6-6 6a4.500 4.500 0 0 1-7-2 4.500 4.500 0 0 1-2-7z", "#F7EFDF", "M25 16c5-3 11-1 14 2-5-1-10 0-13 3-2 1-3-3-1-5z", "#F0B27C");
+  const chop = art("M14 30c0-12 12-20 24-18 10 2 15 11 12 20-3 10-14 11-21 15-8 4-15-6-15-17z", "#C2483F", "M47 20c5 6 4 15-2 19-6 4-12 5-17 8 9-1 23-5 24-15 0-5-2-9-5-12z", "#972F29", "M22 30c0-6 6-10 12-9 5 1 7 5 5 9-2 5-7 5-10 7-4 2-7-2-7-7z", "#E98C80", ci(31, 28, 5), "#FBF3E6", ci(31, 28, 2), "#D9B9A6");
+  const fish = art("M6 33c8-14 26-17 38-3l12-10c1 8 1 17 0 26L44 36C32 50 14 47 6 33z", "#6FA3C0", "M8 36c9 11 25 12 36 0l12 10c-1-3-1-6-1-8l-11-6C33 41 19 43 8 36z", "#4C7F9D", "M22 21c5-6 12-7 17-5-1 4-2 7-2 9-4-3-10-4-15-4z", "#4C7F9D", ci(16, 31, 2.600), "#1E2B36", "M24 26c3 4 3 9 0 13M31 25c3 4 3 11 0 15", "none");
+  const prawn = art("M46 14C28 6 10 18 11 35c1 13 12 21 24 19l1-9c-8 1-14-3-15-10-1-10 9-17 21-13z", "#F08E6B", "M36 45l-1 9c6 1 11 0 15-4l-6-4 7-3c-4-1-9 0-15 2z", "#D2633F", "M22 18l5 8M15 26l8 5M12 37l9-2M17 47l7-5", "none", ci(40, 17, 2), "#1E2B36", "M46 14c5 0 9-2 12-6-1 7-6 12-14 12z", "#D2633F");
   return [
     // Vegetables
     ["bhindi", "Bhindi", "bhindi", "भिंडी", 250, "g", 30, 20, pods("#5FA845", "#3F8230"), "bhindi, bhendi, okra, ladies finger, lady finger, भिंडी, भिन्डी, ओकरा"],
@@ -55,11 +62,14 @@ export function shelf({ bag, box, bottle, ci }: Kit): Row[] {
     ["guava", "Guavas", "guavas", "अमरूद", 500, "g", 55, 12, round("#A8C95A", "#83A63B"), "guava, guavas, amrood, amrud, peru, अमरूद"],
     ["coconut", "Coconut", "coconut", "नारियल", 1, "pieces", 45, 12, round("#8A5A34", "#653F21", "#A97B4E"), "coconut, nariyal, naariyal, नारियल"],
     // Dairy
+    ["milksmall", "Milk", "milk", "दूध", 500, "ml", 34, 30, same, ""],
+    ["breadsmall", "Bread", "bread", "ब्रेड", 200, "g", 28, 30, same, ""],
     ["butter", "Butter", "butter", "मक्खन", 100, "g", 60, 25, bar("#F7DE7A", "#DDBB45", "#FFF0B0"), "butter, makhan, makkhan, मक्खन, बटर"],
     ["ghee", "Ghee", "ghee", "घी", 500, "ml", 340, 20, jar("#F3C84B", "#D3A021", "#C5392B"), "ghee, desi ghee, घी, देसी घी"],
     ["chaas", "Chaas", "chaas", "छाछ", 500, "ml", 20, 25, bottle("#F4F6FB", "#CFD8EA", "#3C62D9", "#BFD0F5"), "chaas, chhaas, chaach, chhachh, buttermilk, butter milk, mattha, छाछ, मट्ठा"],
     // Flour, grains and quick meals
     ["atta", "Wheat flour", "atta", "आटा", 5, "kg", 260, 20, bag("#D9A860", "#B07F38", "#FFF7E6", "#D9B36F"), "atta, aata, wheat flour, gehu ka atta, gehun ka atta, flour, आटा, गेहूँ का आटा, गेहूं का आटा"],
+    ["attasmall", "Wheat flour", "atta", "आटा", 1, "kg", 62, 30, same, ""],
     ["maida", "Maida", "maida", "मैदा", 500, "g", 30, 20, bag("#E6E2DA", "#BFB8AA", "#FFFFFF", "#D8D2C5"), "maida, refined flour, मैदा"],
     ["suji", "Suji", "suji", "सूजी", 500, "g", 32, 20, bag("#EBCF8B", "#C6A351", "#FFFBEF", "#DDBE75"), "suji, sooji, soojee, rava, rawa, semolina, सूजी, रवा"],
     ["besan", "Besan", "besan", "बेसन", 500, "g", 60, 20, bag("#E9B73D", "#C08E18", "#FFF6D8", "#E2B13A"), "besan, gram flour, बेसन"],
@@ -115,7 +125,17 @@ export function shelf({ bag, box, bottle, ci }: Kit): Row[] {
     ["shampoo", "Shampoo", "shampoo", "शैम्पू", 180, "ml", 140, 15, bottle("#7A5BB5", "#573C8C", "#2E1F52", "#FFFFFF"), "shampoo, shampu, शैम्पू, शैंपू"],
     ["phenyl", "Floor cleaner", "floor cleaner", "फिनाइल", 1, "L", 110, 15, bottle("#3FB0A2", "#24857A", "#1D3FB8", "#FFFFFF"), "floor cleaner, phenyl, finail, phenyle, pocha liquid, फिनाइल, फ़िनाइल"],
     ["matches", "Matches", "matches", "माचिस", 10, "pieces", 20, 25, box("#C5392B", "#8F2218", "#E0B56A"), "matches, matchbox, match box, machis, maachis, माचिस"],
+    // Eggs and non-veg come last, with the mark, so nobody has to walk past them.
+    ["egg", "Eggs", "eggs", "अंडे", 6, "pieces", 54, 25, eggs, "egg, eggs, anda, ande, anday, andey, andaa, अंडा, अंडे, अण्डा, अण्डे, एग, एग्स"],
+    ["chicken", "Chicken", "chicken", "चिकन", 500, "g", 160, 15, leg, "chicken, chiken, murga, murgi, murg, चिकन, मुर्गा, मुर्गी, मुर्ग"],
+    ["mutton", "Mutton", "mutton", "मटन", 500, "g", 420, 10, chop, "mutton, gosht, bakra, मटन, गोश्त"],
+    ["fish", "Fish", "fish", "मछली", 500, "g", 190, 10, fish, "fish, machli, machhli, machali, macchi, machhi, मछली, फिश"],
+    ["prawns", "Prawns", "prawns", "झींगा", 250, "g", 220, 10, prawn, "prawn, prawns, shrimp, jhinga, jheenga, झींगा, प्रॉन"],
   ];
 }
+/** Products that also come in a smaller pack. People say "bread" or "chhota packet", and code picks which one. */
+export const SMALLER: Record<string, string> = { milk: "milksmall", bread: "breadsmall", atta: "attasmall" };
+/** Eggs, meat and fish. They carry the mark, and are never suggested for a dish that doesn't name them. */
+export const NON_VEG = new Set(["egg", "chicken", "mutton", "fish", "prawns"]);
 /** Things that sound like something on the shelf but aren't. "Coconut oil" is neither coconut nor oil. */
-export const NOT_THESE = "anda, ande, अंडा, अंडे, egg, eggs, coconut oil, nariyal ka tel, nariyal tel, नारियल का तेल, नारियल तेल, olive oil, til ka tel, peanut oil, groundnut oil, coconut milk, coconut water, nariyal pani, नारियल पानी, almond milk, soya milk, soy milk, milk powder, doodh powder, दूध पाउडर, peanut butter, corn flour, cornflour, rice flour, chawal ka atta, brown rice, brown bread, potato starch, tea bags, green tea, tomato puree, baby food, shampoo bar, hand wash, haath dhone ka sabun, mix dal, mixed dal, मिक्स दाल, kala chana, काला चना, pepper powder, paneer masala, chole masala, chaat masala, chai masala, चाय मसाला, dahi vada, butter paper, garlic bread, ginger garlic paste, orange juice, apple juice".split(", ");
+export const NOT_THESE = "eggless, egg noodles, chicken masala, egg masala, fish oil, chicken nuggets, coconut oil, nariyal ka tel, nariyal tel, नारियल का तेल, नारियल तेल, olive oil, til ka tel, peanut oil, groundnut oil, coconut milk, coconut water, nariyal pani, नारियल पानी, almond milk, soya milk, soy milk, milk powder, doodh powder, दूध पाउडर, peanut butter, corn flour, cornflour, rice flour, chawal ka atta, brown rice, brown bread, potato starch, tea bags, green tea, tomato puree, baby food, shampoo bar, hand wash, haath dhone ka sabun, mix dal, mixed dal, मिक्स दाल, kala chana, काला चना, pepper powder, paneer masala, chole masala, chaat masala, chai masala, चाय मसाला, dahi vada, butter paper, garlic bread, ginger garlic paste, orange juice, apple juice".split(", ");

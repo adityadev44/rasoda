@@ -1,9 +1,10 @@
 /* "Lauki ki sabzi banani hai, 4 roti": the AI knows what goes into a dish. Code decides what to buy for it. */
 import { z } from "zod";
-import { P } from "./catalogue";
+import { P, bigOf } from "./catalogue";
 import type { Change } from "./changes";
-import { sells } from "./names";
-import { known, most } from "./products";
+import { packing, sells, split } from "./names";
+import { MORE, known, most } from "./products";
+import { NON_VEG, SMALLER } from "./shelf";
 
 /** Is she talking about cooking something? Only then is the AI asked for a recipe. */
 const COOKING = [
@@ -17,12 +18,12 @@ const COOKING = [
 export const asksForDish = (text: string) => COOKING.some((r) => r.test(text));
 
 const NOT_FOOD = new Set(["dish", "soap", "detergent", "toothpaste", "shampoo", "phenyl", "matches"]);
-export const FOOD = Object.keys(P).filter((id) => !NOT_FOOD.has(id));
+export const FOOD = Object.keys(P).filter((id) => !NOT_FOOD.has(id) && bigOf(id) === id);
 
 export const Recipe = z.object({ dishes: z.array(z.object({
   name: z.string().max(60), count: z.number().nullable().catch(null), of: z.enum(["people", "pieces"]).nullable().catch(null),
   items: z.array(z.object({ productId: z.string(), amount: z.number().catch(0), unit: z.enum(["g", "ml", "piece"]).catch("g"), main: z.boolean().catch(false) })).max(30),
-  /** Its main ingredient, if the store doesn't have it: "chicken" for chicken curry. */
+  /** Its main ingredient, if the store doesn't have it: "crab" for crab curry. */
   lacks: z.string().max(40).nullable().catch(null),
 })).max(4) });
 export type Recipe = z.infer<typeof Recipe>;
@@ -35,7 +36,7 @@ const DEAR = 100, LITTLE = 0.2, SOME = 0.5;
 const MOST: Record<string, number> = Object.fromEntries(([
   [1.5, "turmeric redchilli dhaniapowder cumin mustardseeds garammasala curryleaves"], [0.4, "pepper cardamom cloves cinnamon ajwain"], [4, "ginger garlic chilli salt"], [6, "coriander"], [10, "mint cashew almond raisin peanut makhana"],
   [12, "butter ghee oil mustardoil"], [30, "sugar jaggery"], [50, "besan suji sevai"], [60, "onion dal moong chanadal masoor urad rajma chole poha sabudana peas"], [80, "tomato rice noodles curd capsicum"], [100, "paneer atta maida pasta mushroom carrot beans"],
-  [150, "potato"], [200, "milk"], [0.25, "lauki cabbage cauliflower lemon coconut"], [1, "corn banana apple"],
+  [150, "potato"], [200, "milk"], [0.25, "lauki cabbage cauliflower lemon coconut"], [1, "corn banana apple"], [2, "egg"], [180, "chicken mutton fish"], [120, "prawns"],
 ] as [number, string][]).flatMap(([n, ids]) => ids.split(" ").map((id) => [id, n])));
 const mostFor = (id: string, piece: boolean) => (MOST[id] ?? 200) / (piece ? 2 : 1);
 /** How people say the things a dish may still need, for the words the mic suggests. */
@@ -49,7 +50,9 @@ function label(d: Recipe["dishes"][number]) {
 }
 
 /** The AI gives what one person, or one roti, needs. Everything after that is a sum. `people` is the number she said. Whole packs to buy, things to check at home, and what the store doesn't have. */
-export function shopping(recipe: Recipe, people: number | null = null, home: string[] = []): Change[] {
+export function shopping(recipe: Recipe, people: number | null = null, home: string[] = [], text = ""): Change[] {
+  // Meat, fish and eggs only when she named them, or the dish does.
+  const spoken = ` ${split(`${text} ${recipe.dishes.map((d) => d.name).join(" ")}`).join(" ")} `, meant = (id: string) => !NON_VEG.has(id) || MORE[id].aliases.some((a) => spoken.includes(` ${split(a).join(" ")} `)) || (id === "egg" && /om+[ae]?let+|ऑमलेट|आमलेट|bhurji/i.test(spoken) && !/paneer|पनीर/.test(spoken));
   const need = new Map<string, { part: number; main: boolean; dishes: string[] }>(), missing = new Set<string>();
   for (const dish of recipe.dishes) {
     const d = people && dish.of !== "pieces" ? { ...dish, count: people, of: "people" as const } : // She said no number of people, so a "1" is the AI repeating "for one person".
@@ -62,7 +65,7 @@ export function shopping(recipe: Recipe, people: number | null = null, home: str
     if (lacks) missing.add(lacks);
     for (const item of d.items) {
       const id = item.productId;
-      if (!known(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0) || (lacks && !GRAVY.has(id) && !BASICS.has(id))) continue;
+      if (!known(id) || !meant(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0) || (lacks && !GRAVY.has(id) && !BASICS.has(id))) continue;
       const whole = P[id].ut === "pieces" || P[id].ut === "piece";
       // How much of one pack is used. A measure that doesn't fit the pack, such as 4 pieces of onion, is one pack.
       const packs = whole === (item.unit === "piece") ? (Math.min(item.amount, mostFor(id, d.of === "pieces")) * times) / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)) : 1;
@@ -70,14 +73,18 @@ export function shopping(recipe: Recipe, people: number | null = null, home: str
       need.set(id, { part: had.part + packs, main: had.main || item.main, dishes: had.dishes.includes(name) ? had.dishes : [...had.dishes, name] });
     }
   }
-  const bought = [...need].map(([productId, n]): Change => {
+  const bought = [...need].flatMap(([productId, n]): Change[] => {
     const check = BASICS.has(productId) ? n.part <= LITTLE : !n.main && P[productId].pr >= DEAR && n.part <= SOME;
-    return { action: "add", productId, heard: "", amount: Math.min(most(productId), Math.max(1, Math.ceil(+n.part.toFixed(3)))), unit: "pack", people: null, dish: n.dishes.join(" and ").slice(0, 80), ...(check ? { check: true } : {}) };
+    const dish = n.dishes.join(" and ").slice(0, 80);
+    if (SMALLER[productId]) return packing(productId, n.part * P[productId].u * (/^[gm]/.test(P[productId].ut) ? 1 : 1000)).map((x) => ({ action: "add", productId: x.id, heard: "", amount: Math.min(most(x.id), x.packs), unit: "pack", people: null, dish }));
+    return [{ action: "add", productId, heard: "", amount: Math.min(most(productId), Math.max(1, Math.ceil(+n.part.toFixed(3)))), unit: "pack", people: null, dish, ...(check ? { check: true } : {}) }];
   });
   return [...bought.filter((c) => !c.check), ...bought.filter((c) => c.check), ...[...missing].slice(0, 3).map((heard): Change => ({ action: "add", productId: null, heard, amount: null, unit: null, people: null }))];
 }
 
 /** The dish, and anything else she asked for in the same breath: "lauki ki sabzi banani hai, aur doodh khatam". */
-export function withDish(plain: Change[], dish: Change[], home: string[] = []): Change[] {
-  return dish.length ? [...dish, ...plain.filter((c) => c.productId && !home.includes(c.productId) && !dish.some((d) => d.productId === c.productId))] : plain;
+export function withDish(plain: Change[], dish: Change[], home: string[] = [], cart: { productId: string }[] = []): Change[] {
+  // Any pack of it in the cart, of either size, is enough: a dish uses less than a pack of these.
+  const other = (id: string) => (bigOf(id) === id ? SMALLER[id] : bigOf(id)), have = (id: string) => cart.some((l) => l.productId === other(id)) && !cart.some((l) => l.productId === id);
+  return dish.length ? [...dish.filter((c) => !c.productId || !other(c.productId) || !have(c.productId)), ...plain.filter((c) => c.productId && !home.includes(c.productId) && !dish.some((d) => d.productId && bigOf(d.productId) === bigOf(c.productId!)))] : plain;
 }

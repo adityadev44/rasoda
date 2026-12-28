@@ -51,8 +51,8 @@ it("saves what was sent, and never a half-spoken list", () => {
 });
 it("tells her what the store doesn't have", () => {
   const said = (text: string): CookEvent => ({ type: "heard", said: { text, changes: read(text), source: "matcher", model: "", heardBy: "browser", costPaise: 0 } });
-  expect(run(cookStart(), { type: "talk" }, said("ande khatam"))).toMatchObject({ step: "unsold", missing: ["ande"] });
-  expect(run(cookStart(), { type: "talk" }, said("ande khatam aur doodh khatam"))).toMatchObject({ step: "check", ids: [["milk", 1]], missing: ["ande"] });
+  expect(run(cookStart(), { type: "talk" }, said("hing khatam"))).toMatchObject({ step: "unsold", missing: ["hing"] });
+  expect(run(cookStart(), { type: "talk" }, said("hing khatam aur doodh khatam"))).toMatchObject({ step: "check", ids: [["milk", 1]], missing: ["hing"] });
 });
 it("says the order arrived, unless she has sent a new list since", () => {
   const s = run(cookSent(0), reply("coming", [["dal", 1]]), reply("delivered", [["dal", 1]]));

@@ -1,8 +1,9 @@
 /* Checks what the AI said it heard against each product's own names. It never trusts the AI's pick alone. */
-import { P } from "./catalogue";
+import { P, bigOf } from "./catalogue";
+import { SMALLER } from "./shelf";
 import type { Change } from "./changes";
 import { packsFor } from "./cart";
-import { NOT_A_NAME, NUMBERS, OTHER, PEOPLE, PUT, UNITS, VERBS, match, plain } from "./matcher";
+import { INSTEAD, NOT_A_NAME, NUMBERS, OTHER, PEOPLE, PUT, UNITS, VERBS, match, plain } from "./matcher";
 import { MORE } from "./products";
 import { NOT_THESE } from "./shelf";
 
@@ -11,8 +12,8 @@ const HEARD_AS: Record<string, string[]> = {
   curd: ["कर्ड", "योगर्ट"], milk: ["मिल्क"], cashew: ["कैश्यू", "कैशू"], tomato: ["टोमेटो", "टमेटो"], onion: ["ओनियन", "अनियन"], potato: ["पोटैटो", "पटेटो"],
   banana: ["बनाना"], coriander: ["कोरिएंडर"], rice: ["राइस"], oil: ["ऑयल", "आयल"], tea: ["टी"], dish: ["डिशवॉश", "डिश वॉश"],
 };
-const split = (text: string) => plain(text).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
-const NAMES = Object.fromEntries(Object.keys(MORE).map((id) => [id, [...MORE[id].aliases, P[id].n, ...(HEARD_AS[id] ?? [])].map(split)]));
+export const split = (text: string) => plain(text).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+const NAMES = Object.fromEntries(Object.keys(MORE).filter((id) => bigOf(id) === id).map((id) => [id, [...MORE[id].aliases, P[id].n, ...(HEARD_AS[id] ?? [])].map(split)]));
 
 /** Letters to change to turn one word into the other. */
 function apart(a: string, b: string) {
@@ -145,7 +146,54 @@ function amountSaid(id: string, phrase: string) {
   return got ? { amount: got.amount!, unit: got.unit } : null;
 }
 /** "Double", "half", "a bit less", "take one off": the AI says which item, and code does the sum from what is in the cart. */
-export function relative(changes: Change[], text: string, cart: { productId: string; packs: number }[]): Change[] {
+export function relative(changes: Change[], said: string, cart: { productId: string; packs: number }[]): Change[] {
+  const text = said.replace(INSTEAD, " "), sizes = cart.map((l) => bigOf(l.productId));
+  // A sum is done on the pack that is in the cart. If both sizes are there, on the big one.
+  const plainCart = cart.filter((l) => bigOf(l.productId) === l.productId || !cart.some((x) => x.productId === bigOf(l.productId))).map((l) => ({ productId: bigOf(l.productId), packs: l.packs }));
+  const done = sums(changes, text, plainCart);
+  return done.flatMap((c, i) => (c.productId && SMALLER[c.productId] ? sized(c, changes[i], text, cart, sizes) : [c]));
+}
+
+const SMALL_PACK = set("chhota chota chhotta chhoti choti chhote chote small smaller छोटा छोटी छोटे"), BIG_PACK = set("bada badaa badi bade big bigger large larger बड़ा बड़ी बड़े बडा");
+export const sizeSaid = (text: string) => { const w = split(text), s = w.findLastIndex((x) => SMALL_PACK.has(x)), b = w.findLastIndex((x) => BIG_PACK.has(x)); return s < 0 && b < 0 ? null : s > b ? "small" as const : "big" as const; };
+const GRAMS: Record<string, number> = { g: 1, ml: 1, kg: 1000, l: 1000, L: 1000 }, holds = (id: string) => P[id].u * GRAMS[P[id].ut];
+/** The cheapest packs that hold this much: half a litre is the small milk, 4 kilos of atta is the big bag. */
+export function packing(big: string, grams: number): { id: string; packs: number }[] {
+  const small = SMALLER[big], whole = Math.floor(grams / holds(big) + 1e-6), rest = grams - whole * holds(big), few = rest > 1e-3 ? Math.ceil(rest / holds(small) - 1e-6) : 0;
+  const more = few * P[small].pr >= P[big].pr;
+  return [{ id: big, packs: whole + (more ? 1 : 0) }, { id: small, packs: more ? 0 : few }].filter((x) => x.packs > 0);
+}
+/** Which size she means, and what happens to the other one. `raw` is what the AI said, before any sum. */
+function sized(c: Change, raw: Change, text: string, cart: { productId: string; packs: number }[], bases: string[]): Change[] {
+  const big = c.productId!, small = SMALLER[big], count = (id: string) => cart.find((l) => l.productId === id)?.packs ?? 0, b = count(big), s = count(small), said = sizeSaid(phraseOf(big, text));
+  const to = (productId: string, packs: number, action: Change["action"] = "set"): Change => ({ ...c, action, productId, amount: packs, unit: "pack", people: null }), off = (productId: string): Change => ({ ...c, action: "remove", productId, amount: null, unit: null, people: null });
+  if (c.action === "remove") return said && b && s ? [off(said === "small" ? small : big)] : [...(b || !s ? [off(big)] : []), ...(s ? [off(small)] : [])];
+  const byPack = !raw.unit || raw.unit === "pack", asked = byPack && raw.amount ? Math.ceil(raw.amount) : null;
+  if (said) {
+    const want = said === "small" ? small : big, other = want === small ? big : small, had = count(other), now = count(want);
+    // "Chhota packet kar de" swaps the big one for the small one. "Ek chhota packet bhi daal do" adds one.
+    const swap = had > 0 && !/(?:^|\s)(?:bhi|also|too|भी)(?=$|[\s.,!?।])/i.test(text);
+    return [...(swap ? [off(other)] : []), to(want, asked ?? Math.max(now, 1), swap || c.action === "set" ? "set" : "add")];
+  }
+  const inCart = bases.includes(big), less = split(phraseOf(big, text)).some((w) => LESS.has(w));
+  // One big pack, and she wants a bit less: that is the small one.
+  if (less && b === 1 && !s && c.amount === 1 && c.unit === "pack") return [off(big), to(small, 1)];
+  if (!byPack && c.unit && raw.amount && GRAMS[c.unit] && c.amount) {
+    const packs = packing(big, c.amount * GRAMS[c.unit]);
+    if (c.action === "set") return [...[big, small].filter((id) => count(id) && !packs.some((x) => x.id === id)).map(off), ...packs.map((x) => to(x.id, x.packs))];
+    return packs.map((x) => to(x.id, x.packs, "add"));
+  }
+  return [inCart && !b ? { ...c, productId: small } : c];
+}
+/** The part of what she said that is about this product, or all of it if nothing is named. */
+function phraseOf(id: string, text: string) {
+  const phrases = text.split(JOINS).filter((p) => p.trim()), at = phrases.findIndex((p) => found(id, split(p)).length);
+  if (at < 0) return things(split(text)).some((t) => !t.off) ? "" : text;
+  let end = at + 1;
+  while (end < phrases.length && !things(split(phrases[end])).length) end++;
+  return phrases.slice(at, end).join(" ");
+}
+function sums(changes: Change[], text: string, cart: { productId: string; packs: number }[]): Change[] {
   // "Aur" is also "more": in "paneer thoda aur badha do", what follows it names no item, so it belongs with the paneer.
   const phrases: string[] = [], more = new Set<string>();
   for (const p of text.split(JOINS).filter((p) => p.trim())) {

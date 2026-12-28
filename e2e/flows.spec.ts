@@ -194,12 +194,12 @@ test("the walkthrough note, once", async ({ page }) => {
 });
 
 test("something the store doesn't have is named, and the rest still works", async ({ page }) => {
-  const item = { action: "add", productId: null, heard: "eggs", amount: 12, unit: null, people: null };
+  const item = { action: "add", productId: null, heard: "hing", amount: 12, unit: null, people: null };
   await typeInstead(page);
   await page.route("**/api/interpret", (r) => r.fulfill({ json: { source: "ai", model: "stand-in", costPaise: 1, changes: [item, { ...item, productId: "milk", heard: "milk", amount: 2, unit: "l" }] } }));
   await page.goto("/");
-  await type(page, "Add a dozen eggs and two litres of milk");
-  await sees(page, "We don't have eggs yet.");
+  await type(page, "Add a dozen hing and two litres of milk");
+  await sees(page, "We don't have hing yet.");
   await sees(page, "Milk, 2 L");
 });
 test("a number of people sets the paneer, and doesn't add to it", async ({ page }) => {

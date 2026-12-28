@@ -149,13 +149,13 @@ test("two phones: three lists in a row all arrive, through a lost network and a 
   await sees(cook, "आ रहा है।");
 });
 test("she hears what the store doesn't have", async ({ page }) => {
-  await recogniser(page, ["ande khatam", "ande khatam aur doodh khatam"]);
+  await recogniser(page, ["hing khatam", "hing khatam aur doodh khatam"]);
   await hindiVoice(page);
   await page.goto("/cook");
   await tap(page, mic);
-  await sees(page, "ande दुकान में नहीं है।");
-  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("ande दुकान में नहीं है।");
+  await sees(page, "hing दुकान में नहीं है।");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("hing दुकान में नहीं है।");
   await tap(page, mic);
   await sees(page, "दूध एक लीटर।");
-  await sees(page, "ande दुकान में नहीं है।");
+  await sees(page, "hing दुकान में नहीं है।");
 });

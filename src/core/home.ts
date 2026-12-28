@@ -1,7 +1,8 @@
 /* Kokilaben's whole screen as one state. Every tap, AI answer and message is an event, and nothing else changes it. */
 import { z } from "zod";
 import { applyChanges, merge, total, type Line } from "./cart";
-import { P, cap, qty } from "./catalogue";
+import { P, bigOf, cap, qty } from "./catalogue";
+import { sizeSaid } from "./names";
 import { Change } from "./changes";
 import { addDays } from "./dates";
 import { FIRST_NOTE } from "./first-note";
@@ -249,7 +250,7 @@ function step(s: Home, ev: Event): Home {
       if (!got.removed.length && !got.added.length && !got.changed.length) {
         // The words were read, but there was nothing to change: "dal daal do" when dal is already there.
         const same = wasOpen && ev.changes.some((c) => c.productId);
-        return { ...s, check: got.check, heard: same && !got.check.length ? s.heard : "", msg: missing || (same ? (ev.changes.some((c) => c.action === "set" && c.unit === "pack" && c.amount === 1) ? LEAST : wasOpen && ev.changes.every((c) => c.action === "add" && live(s).some((l) => l.productId === c.productId)) ? SAME : "") : ONLY_ITEMS) };
+        return { ...s, check: got.check, heard: same && !got.check.length ? s.heard : "", msg: missing || (same && sizeSaid(ev.text) ? `That's the ${sizeSaid(ev.text) === "small" ? "smallest" : "biggest"} pack we have.` : same ? (ev.changes.some((c) => c.action === "set" && c.unit === "pack" && c.amount === 1) ? LEAST : wasOpen && ev.changes.every((c) => c.action === "add" && live(s).some((l) => l.productId === c.productId)) ? SAME : "") : ONLY_ITEMS) };
       }
       const lines: HomeLine[] = [];
       for (const l of live(card)) {
@@ -345,7 +346,7 @@ function step(s: Home, ev: Event): Home {
       const no = ev.changes.filter((c) => c.action === "remove").map((c) => c.productId);
       // She knows what is in the kitchen, so she can take off what Kokilaben added too. Kokilaben is told.
       const keep = open ? live(s).filter((l) => l.by === "owner" && !lines.some((g) => g.productId === l.productId) && !(earlier && no.includes(l.productId))).map(settle) : [];
-      const off = earlier ? live(s).filter((l) => ![...lines, ...keep].some((x) => x.productId === l.productId)).map((l) => P[l.productId].n.toLowerCase()) : [];
+      const off = earlier ? live(s).filter((l) => ![...lines, ...keep].some((x) => bigOf(x.productId) === bigOf(l.productId))).map((l) => P[l.productId].n.toLowerCase()) : [];
       const took = off.length ? `Rashi took off ${off.length < 2 ? off[0] : `${off.slice(0, -1).join(", ")} and ${off.at(-1)}`}.` : "";
       if (!got.length && lines.length === mine.length && !took) return sorry || now !== s ? { ...now, msg: sorry || s.msg } : s;
       const note: Read = { text: ev.text, understood: describe(ev.changes), how: ev.how, heardBy: ev.heardBy, model: ev.model, costPaise: ev.costPaise };

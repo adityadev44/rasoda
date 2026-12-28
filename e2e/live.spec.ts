@@ -70,16 +70,16 @@ const real = async (page: Page, words: string) => {
   await type(page, words);
   expect((await (await answer).json()).source).toBe("ai");
 };
-test("eggs and milk adds only milk", async ({ page }) => {
+test("hing and milk adds only milk", async ({ page }) => {
   await typeInstead(page);
   await page.goto("/");
-  await real(page, "Ande bhi daal do, aur do litre doodh");
-  await sees(page, "We don't have ande yet.");
+  await real(page, "Hing bhi daal do, aur do litre doodh");
+  await sees(page, "We don't have hing yet.");
   await sees(page, "Milk, 2 L");
   // The first card is ₹455, and two litres of milk are ₹132. Nothing else came in.
   await sees(page, "Order ₹587");
 });
-for (const [words, item] of [["Ande khatam ho gaye", "ande"], ["Add a dozen eggs please", "eggs"]])
+for (const [words, item] of [["Hing khatam ho gaye", "hing"], ["Add a dozen hing please", "hing"]])
   test(`"${words}" says it isn't sold`, async ({ page }) => {
     await typeInstead(page);
     await page.goto("/");

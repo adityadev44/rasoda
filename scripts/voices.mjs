@@ -17,7 +17,7 @@ export const VOICES = [
   cook("भिंडी, गोभी और टमाटर", "bhindi 1, cauliflower 1, tomato 1"),
   cook("सरसों का तेल ख़त्म हो रहा है", "mustardoil 1"),
   cook("बर्तन धोने वाला साबुन चाहिए", "dish 1"),
-  cook("अंडे ख़त्म हो गए", "asks"),
+  cook("अंडे ख़त्म हो गए", "egg 1"),
   cook("अच्छा, ठीक है दीदी", "asks"),
   // 16 to 25: Kokilaben changes her cart. It starts with dal 1 kg and paneer 600 g
   owner("Paneer hata do, dahi daal do", "dal 1, curd 1"),
@@ -35,5 +35,5 @@ export const VOICES = [
   owner("Remove the paneer and add curd", "dal 1, curd 1"),
   owner("Make the dal two kilos", "dal 2, paneer 3"),
   owner("We need onions, tomatoes and a kilo of sugar", "onion 1, tomato 1, sugar 1", []),
-  owner("Add a dozen eggs please", "asks"),
+  owner("Add a dozen eggs please", "dal 1, paneer 3, egg 2"),
 ];

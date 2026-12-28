@@ -1,6 +1,6 @@
 /* Products, icons and money helpers, from the approved prototype. Prices are in rupees. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { shelf } from "./shelf";
+import { NON_VEG, SMALLER, shelf } from "./shelf";
 
 export const cubes = (at: any, k: any, h: any) => ({a:at.map(([x,y]: number[])=>`M${x} ${y}l${k} ${-k/2} ${k} ${k/2} ${-k} ${k/2}z`).join(''),af:'#FBF5E3',b:at.map(([x,y]: number[])=>`M${x} ${y}l${k} ${k/2}v${h}l${-k} ${-k/2}z`).join(''),bf:'#E9DBB4',c:at.map(([x,y]: number[])=>`M${x+2*k} ${y}l${-k} ${k/2}v${h}l${k} ${-k/2}z`).join(''),cf:'#CDB985',d:'',df:'none',e:'',ef:'none'});
 export const ci = (x: any, y: any, r: any) => `M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0z`;
@@ -29,8 +29,13 @@ export const P: Record<string, any> = {
 export const SHELF: Record<string, { stock: number; aliases: string[] }> = {};
 for (const [id, n, s, h, u, ut, pr, stock, art, words] of shelf({ bag, box, bottle, ci })) {
   P[id] = { n, s, h, pk: `${u} ${ut === "pieces" && u === 1 ? "piece" : ut}`, u, ut, pr, art };
-  SHELF[id] = { stock, aliases: words.split(", ") };
+  SHELF[id] = { stock, aliases: words.split(", ").filter(Boolean) };
 }
+for (const [big, small] of Object.entries(SMALLER)) P[small].art = P[big].art;
+for (const id of NON_VEG) P[id].mark = true;
+/** The big pack's id for a small one. This is the id the words and the AI use. */
+export const BIG: Record<string, string> = Object.fromEntries(Object.entries(SMALLER).map(([big, small]) => [small, big]));
+export const bigOf = (id: string) => BIG[id] ?? id;
 export const qty = (id: any, k: any) => { const p=P[id]; let v=p.u*k, u=p.ut; if(u==='g'&&v>=1000){v=v/1000;u='kg'} if(u==='ml'&&v>=1000){v=v/1000;u='L'} if(u==='pieces'&&v===1)u='piece'; return v+' '+u; };
 export const rs = (v: number) => '₹'+v.toLocaleString('en-IN');
 export const list = (a: string[]) => a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];

@@ -67,6 +67,7 @@ Asked for by the owner on 28 December 2026. The design checks pass unchanged.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Eggs, non-veg and sizes, Claude, asked for by the owner: 8 more products at the end of the list or beside their big pack (`SMALLER`, `NON_VEG` in `src/core/shelf.ts`), `sized()` in `src/core/names.ts`, and informal verbs such as "kar de". Design change: the non-veg mark on store cards. Checked: unit and browser tests, then the live site.
 - `/both`, Claude, asked for by the owner: Rashi's phone is on the left and Kokilaben's on the right, because the story starts with Rashi.
 - Dishes, Claude, asked for by the owner: `src/core/recipe.ts` and `plan()` in `src/server/providers.ts`. A second AI question, sent at the same time as the first, only when she talks about cooking. Checked: unit and browser tests, and about ten dishes typed on the live site.
 - Live list, Claude, asked for by the owner: Kokilaben's phone sends a silent `cart` message on each change, Rashi's phone shows the list (`list` and `way` in `src/core/cook.ts`), and her "hata do" takes items off it. Design changes, also asked for: − and + on store items instead of "3 in cart", the list under Rashi's mic, smaller tiles past three items, and a capsicum that looks like one. `design/prototype.html` was rebuilt from `src/prototype` to match. Checked: all unit and browser tests with a local Postgres and Redis, then the live site.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { P } from "../core/catalogue";
+import { P, bigOf } from "../core/catalogue";
 import { CallError, PROMPT, firstOf, hear, pick, understand, voice, type Provider } from "./providers";
 
 const S = { SARVAM_API_KEY: "s" }, C = { ANTHROPIC_API_KEY: "c" }, O = { OPENAI_API_KEY: "o" };
@@ -22,7 +22,8 @@ test.each([
 });
 
 test("the prompt has every product and no price or stock", () => {
-  Object.keys(P).forEach((id) => expect(PROMPT).toContain(`${id}: `));
+  Object.keys(P).filter((id) => bigOf(id) === id).forEach((id) => expect(PROMPT).toContain(`${id}: `));
+  expect(PROMPT).not.toContain("milksmall"); // Code picks the size.
   expect(PROMPT).not.toMatch(/₹|rupee|price|stock/i);
   Object.values(P).forEach((p) => expect(PROMPT).not.toMatch(new RegExp(`\\b${p.pr}\\b`)));
 });

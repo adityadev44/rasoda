@@ -27,7 +27,7 @@ Every recording tested so far is a computer voice. This test needs people. It ta
 11. भिंडी, गोभी और टमाटर
 12. सरसों का तेल ख़त्म हो रहा है
 13. बर्तन धोने वाला साबुन चाहिए
-14. अंडे ख़त्म हो गए *(nothing should be bought)*
+14. अंडे ख़त्म हो गए
 15. अच्छा, ठीक है दीदी *(nothing should be bought)*
 
 ### Kokilaben, lines 16 to 25
@@ -50,7 +50,7 @@ Her cart starts with dal 1 kg and paneer 600 g.
 27. Remove the paneer and add curd
 28. Make the dal two kilos
 29. We need onions, tomatoes and a kilo of sugar
-30. Add a dozen eggs please *(nothing should be bought)*
+30. Add a dozen eggs please
 
 ## Part 2: two real phones
 Use an iPhone and an Android phone, with the sound on. Note the phone and the step if anything is silent or stuck.

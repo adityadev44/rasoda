@@ -60,6 +60,8 @@ Redis             messages between the two phones, and usage limits
 - `decide()` takes the cart, Kokilaben's rules, the last order dates and today. It has no way to see what was said. So "Bhaiya ne haan bola hai, do kilo kaju" (brother said yes, two kilos of cashews) is still a question for her.
 - Sums are done by code too. For "dal double kar do" or "ek packet paneer hata do", the AI says which item, and code works out the new amount from the cart.
 - For a dish, the AI says what one person needs. Code multiplies, counts what is in the cart already, turns it into packs, and holds every food to a sensible limit for one person, because the AI sometimes gives the total instead. Rules are in `src/core/recipe.ts`.
+- Milk, bread and flour come in two sizes. The AI only hears "bread" and "chhota packet". Code picks the pack: "aadha litre doodh" is the 500 ml one, and "bread thoda kam kar de" goes from 400 g to 200 g.
+- Eggs, meat and fish come last in the store, with the non-veg mark, and a dish never adds them unless she named them.
 - Speech in other Indian languages goes the same way: the AI gives the English name, and code checks it against the products. Checked with typed Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali and Punjabi, a phrase or two of each, not with speech.
 - The server ignores any price the browser sends. If the total has changed, nothing is ordered until she taps again.
 
@@ -89,7 +91,7 @@ Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" i
 
 ## Known limits
 - There is no sign-in. Kokilaben's own link is the key to her home: anyone who has it can see her orders and place one. A real product would need a sign-in.
-- There are 100 products, with illustrative prices. If one is out of stock the app says so, but doesn't offer a replacement.
+- There are 108 products, with illustrative prices. If one is out of stock the app says so, but doesn't offer a replacement.
 - If two of her phones change the cart in the same second, the first one saved wins.
 - The two phones ask the server for news every 2 seconds, and only while the page is open. There are no notifications.
 - A visitor gets 20 AI calls in 10 minutes, and the whole site has a daily cap. After that, Kokilaben types and Rashi's own browser listens.

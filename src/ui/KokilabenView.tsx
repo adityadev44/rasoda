@@ -173,7 +173,8 @@ export function KokilabenView({ v }: { v: any }) {
 <div style={css(v.gridStyle)}>
 {v.products.map((p: any, pIndex: number) => (<Fragment key={pIndex}>
 <article style={css("display: flex; flex-direction: column; gap: 6px")}>
-<div style={css("height: 104px; border-radius: 14px; background: #F3F2F0; display: grid; place-items: center")}>
+<div style={css("position: relative; height: 104px; border-radius: 14px; background: #F3F2F0; display: grid; place-items: center")}>
+{p.mark ? (<svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="Non-veg" style={css("position: absolute; top: 8px; right: 8px")}><rect x="1" y="1" width="16" height="16" rx="2" fill="#FFFFFF" stroke="#8F2B12" strokeWidth="1.6" /><path d="M9 4.6l4.4 8H4.600z" fill="#8F2B12" /></svg>) : null}
 <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><path d={p.art.a} fill={p.art.af} /><path d={p.art.b} fill={p.art.bf} /><path d={p.art.c} fill={p.art.cf} /><path d={p.art.d} fill={p.art.df} /><path d={p.art.e} fill={p.art.ef} /></svg>
 </div>
 <h3 style={css("margin: 0; font-size: 16px; line-height: 20px; font-weight: 600")}>{p.n}</h3>
