@@ -18,8 +18,8 @@ export function BothFrame({ owner, cook }) {
   );
   return (
     <div style={css("box-sizing: border-box; min-height: 100vh; background: #E9E7E2; color: #111214; font-family: 'Anek Latin', system-ui, sans-serif; padding: 28px 16px 40px; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px 72px")}>
-      {side("Kokilaben, the owner", "What a visitor sees when they open the link.", owner)}
-      {side("Rashi, the cook", "She has sent her list. Tap Order and watch her phone.", cook)}
+      {side("Rashi, the cook", "She says what's finished. She has just sent her list.", cook)}
+      {side("Kokilaben, the owner", "Her cart is ready. Tap Order and watch Rashi's phone.", owner)}
     </div>
   );
 }

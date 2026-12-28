@@ -112,7 +112,7 @@ PRD: 5.8 and 5.9.
 
 ### D3. Both on one screen
 - [x] `/both` shows the two live screens in the prototype's frame, sharing one home. It works even with no Redis.
-- [x] Tapping Order on the left changes the phone on the right at once.
+- [x] Tapping Order on Kokilaben's phone (right) changes Rashi's phone (left) at once.
 
 ---
 
