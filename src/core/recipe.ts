@@ -30,7 +30,18 @@ export type Recipe = z.infer<typeof Recipe>;
 /** Used by the spoon, and already in most kitchens. */
 const BASICS = new Set("salt sugar oil mustardoil ghee turmeric redchilli dhaniapowder cumin mustardseeds garammasala pepper cardamom cloves cinnamon ajwain".split(" "));
 /** A pack this dear is not bought for a few spoons of it. */
-const DEAR = 100, LITTLE = 0.2, PER_PERSON = 300; // Nobody eats more than 300 g of one thing, whatever the AI says.
+const DEAR = 100, LITTLE = 0.2;
+/** The most one person's plate uses, in grams, ml or pieces. The AI sometimes gives the amount for everyone, and that must never be multiplied again. */
+const MOST: Record<string, number> = Object.fromEntries(([
+  [1.5, "turmeric redchilli dhaniapowder cumin mustardseeds garammasala pepper cardamom cloves cinnamon ajwain curryleaves"], [4, "ginger garlic chilli salt"], [6, "coriander"], [10, "mint cashew almond raisin peanut makhana"],
+  [12, "butter ghee oil mustardoil"], [30, "sugar jaggery"], [50, "besan suji sevai"], [60, "onion dal moong chanadal masoor urad rajma chole poha sabudana peas"], [80, "tomato rice noodles curd capsicum"], [100, "paneer atta maida pasta mushroom carrot beans"],
+  [150, "potato"], [250, "milk"], [0.25, "lauki cabbage cauliflower lemon coconut"], [1, "corn banana apple"],
+] as [number, string][]).flatMap(([n, ids]) => ids.split(" ").map((id) => [id, n])));
+const mostFor = (id: string, piece: boolean) => (MOST[id] ?? 200) / (piece ? 2 : 1);
+/** How people say the things a dish may still need, for the words the mic suggests. */
+export const SPOKEN_AS: Record<string, string> = { oil: "tel", mustardoil: "sarson ka tel", salt: "namak", sugar: "cheeni", turmeric: "haldi", redchilli: "lal mirch", dhaniapowder: "dhaniya powder", cumin: "jeera", mustardseeds: "rai", garammasala: "garam masala", pepper: "kali mirch", cardamom: "elaichi", cloves: "laung", cinnamon: "dalchini", ajwain: "ajwain", ghee: "ghee", cashew: "kaju", almond: "badam", raisin: "kishmish" };
+/** What a dish still needs when its main ingredient isn't sold. The AI likes to put a vegetable in the chicken's place. */
+const GRAVY = new Set("onion tomato ginger garlic chilli coriander curd curryleaves coconut lemon mint".split(" "));
 /** "paneer butter masala, 6 people", "4 roti". Letters and spaces only, because the AI wrote it. */
 function label(d: Recipe["dishes"][number]) {
   const name = d.name.replace(/[^\p{L}\p{M} ]/gu, "").replace(/\s+/g, " ").trim().slice(0, 32), n = d.count && d.count > 0 && d.count <= 100 ? Math.round(d.count) : 0;
@@ -42,20 +53,21 @@ export function shopping(recipe: Recipe, people: number | null = null, home: str
   const need = new Map<string, { part: number; main: boolean; dishes: string[] }>(), missing = new Set<string>();
   for (const dish of recipe.dishes) {
     const d = people && dish.of !== "pieces" ? { ...dish, count: people, of: "people" as const } : { ...dish, count: dish.count && dish.count > 0 ? dish.count : 4, of: dish.of ?? ("people" as const) };
-    const name = label(d), times = Math.min(d.count!, 50), cap = d.of === "pieces" ? 100 : PER_PERSON;
+    const name = label(d), times = Math.min(d.count!, 50)
     if (!name) continue;
+    const word = (d.lacks ?? "").replace(/[^\p{L}\p{M} ]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    // Only believed if the dish is named after it, because the AI likes to invent these.
+    const lacks = word && !sells(word) && d.name.toLowerCase().includes(word) ? word : "";
+    if (lacks) missing.add(lacks);
     for (const item of d.items) {
       const id = item.productId;
-      if (!known(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0)) continue;
+      if (!known(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0) || (lacks && !GRAVY.has(id) && !BASICS.has(id))) continue;
       const whole = P[id].ut === "pieces" || P[id].ut === "piece";
       // How much of one pack is used. A measure that doesn't fit the pack, such as 4 pieces of onion, is one pack.
-      const packs = whole === (item.unit === "piece") ? (Math.min(item.amount, whole ? 1 : cap) * times) / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)) : 1;
+      const packs = whole === (item.unit === "piece") ? (Math.min(item.amount, mostFor(id, d.of === "pieces")) * times) / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)) : 1;
       const had = need.get(id) ?? { part: 0, main: false, dishes: [] };
       need.set(id, { part: had.part + packs, main: had.main || item.main, dishes: had.dishes.includes(name) ? had.dishes : [...had.dishes, name] });
     }
-    const lacks = (d.lacks ?? "").replace(/[^\p{L}\p{M} ]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
-    // Only believed if the dish is named after it, because the AI likes to invent these.
-    if (lacks && !sells(lacks) && d.name.toLowerCase().includes(lacks)) missing.add(lacks);
   }
   const bought = [...need].map(([productId, n]): Change => {
     const check = n.part <= LITTLE && (BASICS.has(productId) || (!n.main && P[productId].pr >= DEAR));

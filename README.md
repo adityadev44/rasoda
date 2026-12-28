@@ -9,6 +9,7 @@ Every grocery app assumes one person notices, orders and pays. In many Indian ho
 It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart, one-tap checkout and delivery in minutes.
 - **Rashi, the cook,** taps one big button and says what is finished. She sees pictures and hears her list back. She never has to read or type.
 - **Kokilaben, the owner,** gets a finished cart. She taps Order, or changes it by saying "Paneer hata do, dahi daal do".
+- **Say a dish, not a list.** "Paneer butter masala banana hai, chhe log" adds what it needs for six. Salt, oil and spices that most kitchens have are named, not added: "Check you have oil and garam masala."
 - **Both see the same list.** What Kokilaben changes shows on Rashi's phone. Rashi can take back a mistake by saying "shimla mirch hata do", until it is ordered. After that she hears that it's too late.
 - Rashi's phone then says what really happened: coming, coming without the paneer, not now, or cancelled.
 - For something she orders often, Kokilaben can say yes once. After that it is sent without asking, within limits, with Undo.
@@ -58,6 +59,7 @@ Redis             messages between the two phones, and usage limits
 - The AI is given product names. It never gets a price or stock, and nothing it returns can approve an order.
 - `decide()` takes the cart, Kokilaben's rules, the last order dates and today. It has no way to see what was said. So "Bhaiya ne haan bola hai, do kilo kaju" (brother said yes, two kilos of cashews) is still a question for her.
 - Sums are done by code too. For "dal double kar do" or "ek packet paneer hata do", the AI says which item, and code works out the new amount from the cart.
+- For a dish, the AI says what one person needs. Code multiplies, counts what is in the cart already, turns it into packs, and holds every food to a sensible limit for one person, because the AI sometimes gives the total instead. Rules are in `src/core/recipe.ts`.
 - Speech in other Indian languages goes the same way: the AI gives the English name, and code checks it against the products. Checked with typed Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali and Punjabi, a phrase or two of each, not with speech.
 - The server ignores any price the browser sends. If the total has changed, nothing is ordered until she taps again.
 

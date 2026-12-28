@@ -7,7 +7,7 @@ import { fresh, live, next, phrase, type Event } from "./home";
 import { asksForDish, shopping, withDish, type Recipe } from "./recipe";
 
 const item = (productId: string, amount: number, main = false, unit: "g" | "ml" | "piece" = "g") => ({ productId, amount, unit, main });
-const PBM: Recipe = { dishes: [{ name: "fish paneer butter masala", count: 6, of: "people", lacks: "Fish!", items: [item("paneer", 100, true), item("butter", 10, true), item("tomato", 100, true), item("onion", 50), item("ginger", 3), item("cashew", 8), item("oil", 7, false, "ml"), item("garammasala", 1)] }] };
+const PBM: Recipe = { dishes: [{ name: "paneer butter masala", count: 6, of: "people", lacks: "cream", items: [item("paneer", 100, true), item("butter", 10, true), item("tomato", 60, true), item("onion", 50), item("ginger", 3), item("cashew", 8), item("oil", 7, false, "ml"), item("garammasala", 1)] }] };
 const add = (productId: string, more = {}): Change => ({ action: "add", productId, heard: productId, amount: null, unit: null, people: null, ...more });
 const said = (text: string, changes: Change[]): Event => ({ type: "understood", text, changes, how: "ai", heardBy: "", model: "", costPaise: 0 });
 
@@ -18,10 +18,10 @@ group("a dish", () => {
   });
   test("becomes whole packs, with basics and dear extras only named", () => {
     const got = shopping(PBM);
-    expect(got.filter((c) => c.productId && !c.check).map((c) => [c.productId, c.amount])).toEqual([["paneer", 3], ["butter", 1], ["tomato", 2], ["onion", 1], ["ginger", 1]]);
+    expect(got.filter((c) => c.productId && !c.check).map((c) => [c.productId, c.amount])).toEqual([["paneer", 3], ["butter", 1], ["tomato", 1], ["onion", 1], ["ginger", 1]]);
     expect(got.filter((c) => c.check).map((c) => c.productId)).toEqual(["cashew", "oil", "garammasala"]);
-    expect(got.at(-1)).toMatchObject({ productId: null, heard: "fish" });
-    expect(got[0].dish).toBe("fish paneer butter masala, 6 people");
+    expect(got.every((c) => c.productId)).toBe(true); // Nobody named cream, and the dish works without it.
+    expect(got[0].dish).toBe("paneer butter masala, 6 people");
   });
   test("adds up two dishes, and a wild amount is held down", () => {
     const two = shopping({ dishes: [
@@ -31,6 +31,16 @@ group("a dish", () => {
     expect(two.map((c) => [c.productId, c.amount, c.dish])).toEqual([["lauki", 1, "lauki ki sabzi, 4 people"], ["onion", 1, "lauki ki sabzi, 4 people and 4 roti"], ["atta", 1, "4 roti"]]);
     const wild = shopping({ dishes: [{ name: "dal", count: 2, of: "people", lacks: null, items: [item("dal", 90000, true), item("onion", 8, false, "piece"), item("salt", -4)] }] });
     expect(wild.map((c) => [c.productId, c.amount])).toEqual([["dal", 1], ["onion", 1]]);
+  });
+  test("is not fooled when the AI gives the amount for everyone", () => {
+    const all = { dishes: [{ ...PBM.dishes[0], items: PBM.dishes[0].items.map((i) => ({ ...i, amount: i.amount * 6 })) }] };
+    const packs = Object.fromEntries(shopping(all, 6).map((c) => [c.productId, c.amount]));
+    expect(packs).toMatchObject({ paneer: 3, butter: 1, tomato: 1, onion: 1, ginger: 1 });
+    expect(shopping(all, 6).filter((c) => c.check).map((c) => c.productId)).toEqual(["cashew", "oil", "garammasala"]);
+  });
+  test("says when the main thing isn't sold, and puts nothing in its place", () => {
+    const got = shopping({ dishes: [{ name: "chicken curry", count: null, of: null, lacks: "Chicken", items: [item("brinjal", 200, true), item("onion", 50), item("oil", 10, false, "ml")] }] });
+    expect(got.map((c) => [c.productId ?? c.heard, !!c.check])).toEqual([["onion", false], ["oil", true], ["chicken", false]]);
   });
   test("believes the number she said, and what she has at home", () => {
     const kheer: Recipe = { dishes: [{ name: "kheer", count: 1, of: "people", lacks: null, items: [item("milk", 200, true, "ml"), item("rice", 15, true), item("sugar", 25)] }] };
@@ -46,20 +56,20 @@ group("a dish", () => {
     expect(withDish([add("milk")], [])).toEqual([add("milk")]);
   });
   test("counts what is in the cart already", () => {
-    const got = applyChanges([{ productId: "paneer", packs: 3, reason: "" }, { productId: "tomato", packs: 1, reason: "" }, { productId: "oil", packs: 1, reason: "" }], shopping(PBM), "owner");
-    expect(got.lines.slice(0, 2).map((l) => l.packs)).toEqual([3, 2]);
-    expect([got.changed, got.check]).toEqual([["tomato"], ["cashew", "garammasala"]]);
+    const got = applyChanges([{ productId: "paneer", packs: 1, reason: "" }, { productId: "tomato", packs: 1, reason: "" }, { productId: "oil", packs: 1, reason: "" }], shopping(PBM), "owner");
+    expect(got.lines.slice(0, 2).map((l) => l.packs)).toEqual([3, 1]);
+    expect([got.changed, got.check]).toEqual([["paneer"], ["cashew", "garammasala"]]);
   });
   test("on Kokilaben's phone: why each thing is there, and what to check", () => {
     const s = next(fresh("2026-12-28"), said("paneer butter masala banana hai, chhe log", shopping(PBM)));
-    expect(live(s).find((l) => l.productId === "tomato")).toMatchObject({ packs: 2, reason: "For fish paneer butter masala, 6 people" });
-    expect(s.msg).toBe("We don't have fish yet. Check you have cashews, sunflower oil and garam masala. If not, say");
-    expect(phrase(s)).toBe("Cashews, Sunflower oil aur Garam masala daal do");
-    expect(s.said[0].understood).toBe("fish paneer butter masala, 6 people: paneer, butter, tomatoes, onions and ginger");
+    expect(live(s).find((l) => l.productId === "tomato")).toMatchObject({ packs: 1, reason: "For paneer butter masala, 6 people" });
+    expect(s.msg).toBe("Check you have cashews, oil and garam masala. If not, say");
+    expect(phrase(s)).toBe("Kaju, tel aur garam masala daal do");
+    expect(s.said[0].understood).toBe("paneer butter masala, 6 people: paneer, butter, tomatoes, onions and ginger");
     expect(next(s, { type: "msgSettled" }).check).toEqual([]);
   });
   test("on Rashi's phone: the list, what to look for, and longer to hear it", () => {
     const s = cookNext(cookStart(), { type: "heard", said: { text: "paneer butter masala banana hai", changes: shopping(PBM), source: "ai", model: "", heardBy: "", costPaise: 0 } });
-    expect([s.step, s.ids.length, s.missing, s.check, s.left, s.total]).toEqual(["check", 5, ["fish"], ["cashew", "oil", "garammasala"], 10, 10]);
+    expect([s.step, s.ids.length, s.missing, s.check, s.left, s.total]).toEqual(["check", 5, [], ["cashew", "oil", "garammasala"], 10, 10]);
   });
 });

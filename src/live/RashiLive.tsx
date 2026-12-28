@@ -183,7 +183,9 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
     const size = n === 1 ? 130 : n === 2 ? (check ? 132 : 100) : n > 6 || (n > 3 && !talk && !check) ? 50 : 78, tight = size === 50, pic = PIC[s.step] ?? PIC.sent;
     const still = typeof matchMedia !== "undefined" && ready && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const wave = (i: number) => Math.abs(Math.sin(beat * 0.8 + i * 1.1 + 0.7)), tall = (i: number) => 34 + Math.round(90 * (level === null || still ? wave(i) : Math.min(1, level * (0.6 + 0.6 * wave(i)))));
-    const words = check ? [...(s.ids.length ? [spokenList(lines(s))] : []), ...(s.gone.length ? [spokenOff(s.gone)] : [])].join(" ") : (SAY[s.step] ?? "");
+    // The pictures already show a long list, so the words only add what they can't.
+    const brief = check && n > 6 && s.check.length > 0;
+    const words = brief ? spokenCheck(s.check) : check ? [...(s.ids.length ? [spokenList(lines(s))] : []), ...(s.gone.length ? [spokenOff(s.gone)] : [])].join(" ") : (SAY[s.step] ?? "");
     return {
       frame: page ? `width:100%;max-width:480px;margin:0 auto;height:${zoom < 1 ? `calc(100dvh / ${zoom.toFixed(3)});zoom:${zoom.toFixed(3)}` : "100dvh"};` : "width:390px;max-width:100%;height:844px;",
       ground: go_ ? "#0B6B3A" : "#FFC93C", ink: go_ ? "#FFFFFF" : "#14161F", picW: tight ? pic.w / 2 : pic.w, picH: tight ? 75 : 150, picBox: pic.box, picLine: pic.line, pic: pic.p, picFill: pic.f,
@@ -200,7 +202,7 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
       })),
       // A long list can scroll, so "गलत है" always stays on screen.
       itemsStyle: `display:grid;gap:12px;grid-template-columns:repeat(${Math.min(n, 3)},minmax(0,1fr));${n > 2 ? "" : check ? "min-height:300px" : "min-height:200px"}${n > 3 ? "min-height:120px;overflow-y:auto" : ""}`,
-      say: words, sub: go_ ? "8 मिनट में" + (s.gone.length ? "। " + s.gone.map((id) => P[id].h).join(", ") + " नहीं।" : "।") : check ? [...(s.missing.length ? [spokenMissing(s.missing)] : []), ...(s.check.length ? [spokenCheck(s.check)] : [])].join(" ") : "", sayStyle: `font-size:${go_ ? 52 : here ? 44 : check ? (n > 6 ? 22 : 26) : 32}px;line-height:${go_ ? 62 : here ? 54 : check ? (n > 6 ? 30 : 36) : 42}px;font-weight:${check ? 700 : 800};text-align:left`,
+      say: words, sub: go_ ? "8 मिनट में" + (s.gone.length ? "। " + s.gone.map((id) => P[id].h).join(", ") + " नहीं।" : "।") : check ? [...(s.missing.length ? [spokenMissing(s.missing)] : []), ...(s.check.length && !brief ? [spokenCheck(s.check)] : [])].join(" ") : "", sayStyle: `font-size:${go_ ? 52 : here ? 44 : check ? (n > 6 ? 22 : 26) : 32}px;line-height:${go_ ? 62 : here ? 54 : check ? (n > 6 ? 30 : 36) : 42}px;font-weight:${check ? 700 : 800};text-align:left`,
       waves: loud ? "M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" : "M15 9.2a4 4 0 0 1 0 5.6",
       barStyle: `height:100%;border-radius:7px;background:#14161F;width:${(s.left / s.total) * 100}%;transition:width .9s linear`,
       wrong: mic,

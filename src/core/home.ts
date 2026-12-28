@@ -1,11 +1,12 @@
 /* Kokilaben's whole screen as one state. Every tap, AI answer and message is an event, and nothing else changes it. */
 import { z } from "zod";
 import { applyChanges, merge, total, type Line } from "./cart";
-import { P, qty } from "./catalogue";
+import { P, cap, qty } from "./catalogue";
 import { Change } from "./changes";
 import { addDays } from "./dates";
 import { FIRST_NOTE } from "./first-note";
 import { USUALS, known, most } from "./products";
+import { SPOKEN_AS } from "./recipe";
 import { NOTES } from "./replies";
 import { decide, type AlwaysRule } from "./trust";
 
@@ -102,7 +103,7 @@ const verb = (id: string) => (/s$/.test(P[id].n) ? "are" : "is");
 const short = (got: { missing: string[]; out: string[]; few: string[] }, max: (id: string) => number) => [
   ...(got.missing.length ? [notSold(got.missing)] : []), ...got.out.map((id) => `${P[id].n} ${verb(id)} out of stock.`), ...got.few.map((id) => `Only ${qty(id, max(id))} of ${P[id].n.toLowerCase()} left.`)].join(" ");
 const andList = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
-const checkHome = (ids: string[]) => (ids.length ? `Check you have ${andList(ids.map((id) => P[id].n.toLowerCase()))}. If not, say` : "");
+const checkHome = (ids: string[]) => (ids.length ? `Check you have ${andList(ids.map((id) => P[id].s))}. If not, say` : "");
 /** The most she can have of one product now. */
 export const room = (s: Pick<Home, "left">, id: string) => Math.min(most(id), s.left[id] ?? Infinity);
 const empty = { mode: "none" as const, from: "owner" as const, lines: [], orig: [], note: null, said: [], tapes: [], open: null };
@@ -362,7 +363,7 @@ function step(s: Home, ev: Event): Home {
 
 /** The words the mic suggests. They always fit the cart. */
 export function phrase(s: Home) {
-  if (s.msg && s.check.length) return `${andList(s.check.slice(0, 3).map((id) => P[id].n)).replace(/ and /, " aur ")} daal do`;
+  if (s.msg && s.check.length) return cap(`${andList(s.check.slice(0, 3).map((id) => SPOKEN_AS[id] ?? P[id].s)).replace(/ and /, " aur ")} daal do`);
   const has = (product: string) => live(s).find((l) => l.productId === product)?.packs ?? 0;
   if (s.mode !== "card" && s.mode !== "waiting") return "Paneer butter masala banana hai, 6 log";
   if (has("paneer")) return "Paneer hata do, dahi daal do";
