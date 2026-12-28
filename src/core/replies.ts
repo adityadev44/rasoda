@@ -35,6 +35,8 @@ export const spokenMissing = (words: string[]) => `${words.join(", ")} दुक
 
 /** "शिमला मिर्च हटा रही हूँ।" */
 export const spokenOff = (ids: string[]) => `${ids.map((id) => P[id].h).join(", ")} हटा रही हूँ।`;
+/** "तेल, नमक घर में देख लीजिए।" */
+export const spokenCheck = (ids: string[]) => `${ids.map((id) => P[id].h).join(", ")} घर में देख लीजिए।`;
 /** Why something can't be taken off: it is already ordered, or it was never on the list. */
 export const NOTICE = { late: "ऑर्डर हो चुका है।", absent: "यह लिस्ट में नहीं है।" };
 

@@ -13,7 +13,7 @@ const Shape = z.object({ version: z.literal(1), step: z.enum(["idle", "sent", "c
   list: z.array(z.tuple([id, z.number().int().min(1).max(10)])).optional(), way: z.array(z.tuple([id, z.number().int().min(1).max(10)])).default([]), wayAt: z.number().default(0) });
 export type Said = { text: string; changes: Change[]; source: "ai" | "matcher"; model: string; heardBy: string; costPaise: number };
 type Pairs = [string, number][];
-export type Cook = Omit<z.infer<typeof Shape>, "step" | "list"> & { step: Step; list: Pairs; left: number; said: Said | null; held: ToCook | null; /** What she asked for that the store doesn't have. */ missing: string[] };
+export type Cook = Omit<z.infer<typeof Shape>, "step" | "list"> & { step: Step; list: Pairs; left: number; said: Said | null; held: ToCook | null; /** What she asked for that the store doesn't have. */ missing: string[]; /** What a dish needs that is probably in the kitchen. */ check: string[]; /** Seconds she has to say it is wrong. A long list takes longer to hear. */ total: number };
 
 export type CookEvent =
   | { type: "talk" } | { type: "working" } | { type: "missed" } | { type: "blocked" }
@@ -24,7 +24,7 @@ export const COUNTDOWN = 5, UNSEEN = 5 * 60_000, ON_WAY = 30 * 60_000;
 const FIRST: Cook["ids"] = [["dal", 1], ["paneer", 3]];
 const busy = (s: Cook) => ["listening", "working", "check"].includes(s.step);
 
-export const cookStart = (): Cook => ({ version: 1, step: "idle", ids: FIRST, gone: [], sentAt: 0, left: COUNTDOWN, said: null, held: null, missing: [], list: [], way: [], wayAt: 0 });
+export const cookStart = (): Cook => ({ version: 1, step: "idle", ids: FIRST, gone: [], sentAt: 0, left: COUNTDOWN, said: null, held: null, missing: [], check: [], total: COUNTDOWN, list: [], way: [], wayAt: 0 });
 /** Rashi's first note, already with Kokilaben. */
 export const cookSent = (now: number): Cook => ({ ...cookStart(), step: "sent", sentAt: now, list: FIRST });
 const rows = (ids: Pairs) => ids.map(([productId, packs]) => ({ productId, packs }));
@@ -39,11 +39,11 @@ export function cookNext(s: Cook, ev: CookEvent): Cook {
     // An answer that came while she talked waits until she has seen that she wasn't heard.
     case "missed": case "blocked": return { ...s, step: ev.type, said: null, left: 2 };
     case "heard": {
-      const { lines, missing } = applyChanges([], ev.said.changes, "cook", (p) => p in USUALS);
+      const { lines, missing, check } = applyChanges([], ev.said.changes, "cook", (p) => p in USUALS);
       const no = ev.said.changes.filter((c) => c.action === "remove" && c.productId && !lines.some((l) => l.productId === c.productId)).map((c) => c.productId!), gone = [...new Set(no)].filter((p) => has(s.list, p));
       if (!lines.length && !gone.length && no.length && (s.list.length || s.way.length)) return { ...s, step: no.some((p) => has(s.way, p)) ? "late" : "absent", said: null, left: 2, missing };
       if (!lines.length && !gone.length) return missing.length ? { ...s, step: "unsold", said: null, left: 2, missing } : cookNext(s, { type: "missed" });
-      return { ...s, step: "check", ids: lines.map((l) => [l.productId, l.packs]), gone, left: COUNTDOWN, said: ev.said, missing };
+      return { ...s, step: "check", ids: lines.map((l) => [l.productId, l.packs]), gone, left: lines.length > 4 ? 2 * COUNTDOWN : COUNTDOWN, total: lines.length > 4 ? 2 * COUNTDOWN : COUNTDOWN, said: ev.said, missing, check: check.filter((p) => !has(s.list, p)) };
     }
     case "tick": return s.step === "check" && s.left > 0 ? { ...s, left: s.left - 1 } : s;
     case "sent": {

@@ -67,6 +67,8 @@ export type Told = z.infer<typeof Told>;
 export type Home = Saved & {
   /** Gone after a refresh. */
   listening: boolean; heard: string; msg: string; typing: boolean; typed: string; typeNote: string; query: string; playing: "" | "note" | "reply";
+  /** What a dish needs that is probably at home. Named while the message shows. */
+  check: string[];
   /** Lists that came while an order was on its way. */
   inbox: Extract<Event, { type: "incoming" }>[];
   /** Rashi's own recordings, one for each list in the card. */
@@ -99,12 +101,14 @@ const verb = (id: string) => (/s$/.test(P[id].n) ? "are" : "is");
 /** What she should know about an amount or an item the store can't give. */
 const short = (got: { missing: string[]; out: string[]; few: string[] }, max: (id: string) => number) => [
   ...(got.missing.length ? [notSold(got.missing)] : []), ...got.out.map((id) => `${P[id].n} ${verb(id)} out of stock.`), ...got.few.map((id) => `Only ${qty(id, max(id))} of ${P[id].n.toLowerCase()} left.`)].join(" ");
+const andList = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const checkHome = (ids: string[]) => (ids.length ? `Check you have ${andList(ids.map((id) => P[id].n.toLowerCase()))}. If not, say` : "");
 /** The most she can have of one product now. */
 export const room = (s: Pick<Home, "left">, id: string) => Math.min(most(id), s.left[id] ?? Infinity);
 const empty = { mode: "none" as const, from: "owner" as const, lines: [], orig: [], note: null, said: [], tapes: [], open: null };
 const L = (productId: string, n: number, reason: string): HomeLine => ({ productId, packs: n, reason, by: "cook" });
 const saved = (note: { quote: string }, understood: string): Read => ({ text: note.quote, understood, how: "saved", heardBy: "", model: "", costPaise: 0 });
-const quiet = { listening: false, heard: "", msg: "", typing: false, typed: "", typeNote: REFUSED, query: "", playing: "" as const, inbox: [], tapes: [], sheet: "" as const };
+const quiet = { listening: false, heard: "", msg: "", typing: false, typed: "", typeNote: REFUSED, query: "", playing: "" as const, check: [] as string[], inbox: [], tapes: [], sheet: "" as const };
 
 /** Rashi's first note, with what the real AI made of it when it was read, once, before anyone visited. */
 const firstNote = (): Read => ({ text: NOTES.first.quote, understood: describe(FIRST_NOTE.changes), how: "saved", heardBy: FIRST_NOTE.heardBy, model: FIRST_NOTE.model, costPaise: FIRST_NOTE.costPaise });
@@ -166,7 +170,10 @@ function setPacks(s: Home, product: string, n: number, reason: string): Home {
 
 /** What was understood, in words, for "How AI made this order". */
 export function describe(changes: Change[]): string {
-  const known = changes.filter((c) => c.productId);
+  // For a dish, its name says it best.
+  const dish = changes.filter((c) => c.productId && c.dish && !c.check);
+  if (dish.length) return [...[...new Set(dish.map((c) => c.dish!))].map((d) => `${d}: ${andList(dish.filter((c) => c.dish === d).map((c) => P[c.productId!].n.toLowerCase()))}`), describe(changes.filter((c) => !c.dish))].filter(Boolean).join(". ");
+  const known = changes.filter((c) => c.productId && !c.check);
   const parts = known.map((c) => {
     const name = P[c.productId!].n.toLowerCase(), gap = known.length === 1 ? ", " : " ";
     const size = c.amount ? (c.unit === null || c.unit === "pack" ? `${gap}${c.amount} ${c.amount === 1 ? "pack" : "packs"}` : `${gap}${c.amount} ${c.unit === "l" ? "L" : c.unit === "piece" ? (c.amount === 1 ? "piece" : "pieces") : c.unit}`) : c.people ? ` for ${c.people} people` : "";
@@ -223,25 +230,25 @@ function step(s: Home, ev: Event): Home {
     case "packs": return s.mode === "card" ? setPacks(s, ev.id, ev.packs, "You changed this") : s;
     case "drop": return s.mode === "card" ? setPacks(s, ev.id, 0, "") : s;
 
-    case "listen": return { ...s, listening: true, heard: "", msg: "", open: null, typing: false, playing: "" };
+    case "listen": return { ...s, check: [], listening: true, heard: "", msg: "", open: null, typing: false, playing: "" };
     case "stopListening": return { ...s, listening: false, msg: "" };
     case "working": return { ...s, listening: false, heard: "", msg: WORKING };
     case "missed": return { ...s, listening: false, heard: "", msg: MISSED };
     case "busy": return { ...s, listening: false, heard: "", msg: "", typing: true, typeNote: BUSY };
     case "refused": return { ...s, listening: false, heard: "", msg: "", typing: true, typeNote: REFUSED };
     case "typed": return { ...s, typed: ev.text };
-    case "msgSettled": return { ...s, msg: "" };
+    case "msgSettled": return { ...s, msg: "", check: [] };
 
-    case "heard": return { ...s, mode: s.mode === "waiting" ? "card" : s.mode, listening: false, msg: "", heard: ev.text, typing: false, typed: "" };
+    case "heard": return { ...s, check: [], mode: s.mode === "waiting" ? "card" : s.mode, listening: false, msg: "", heard: ev.text, typing: false, typed: "" };
     case "understood": {
       const wasOpen = s.mode === "card" || s.mode === "waiting";
       const card = openCard(s);
       const got = applyChanges(live(card).map(settle), ev.changes, "owner", (p) => (s.times[p] ?? 0) > 0, (p) => room(s, p));
-      const missing = short(got, (p) => room(s, p));
+      const missing = [short(got, (p) => room(s, p)), checkHome(got.check)].filter(Boolean).join(" ");
       if (!got.removed.length && !got.added.length && !got.changed.length) {
         // The words were read, but there was nothing to change: "dal daal do" when dal is already there.
         const same = wasOpen && ev.changes.some((c) => c.productId);
-        return { ...s, heard: same ? s.heard : "", msg: missing || (same ? (ev.changes.some((c) => c.action === "set" && c.unit === "pack" && c.amount === 1) ? LEAST : wasOpen && ev.changes.every((c) => c.action === "add" && live(s).some((l) => l.productId === c.productId)) ? SAME : "") : ONLY_ITEMS) };
+        return { ...s, check: got.check, heard: same && !got.check.length ? s.heard : "", msg: missing || (same ? (ev.changes.some((c) => c.action === "set" && c.unit === "pack" && c.amount === 1) ? LEAST : wasOpen && ev.changes.every((c) => c.action === "add" && live(s).some((l) => l.productId === c.productId)) ? SAME : "") : ONLY_ITEMS) };
       }
       const lines: HomeLine[] = [];
       for (const l of live(card)) {
@@ -251,7 +258,7 @@ function step(s: Home, ev: Event): Home {
       }
       for (const x of got.lines) if (!lines.some((l) => l.productId === x.productId)) lines.push({ ...(x as Line), by: "owner", fresh: true, flash: "Just added" });
       const read: Read = { text: ev.text, understood: describe(ev.changes), how: ev.how, heardBy: ev.heardBy, model: ev.model, costPaise: ev.costPaise };
-      return notEmpty({ ...card, lines, said: [...card.said, read], msg: missing, heard: missing ? "" : s.heard, open: null });
+      return notEmpty({ ...card, check: got.check, lines, said: [...card.said, read], msg: missing, heard: missing ? "" : s.heard, open: null });
     }
     case "goneSettled": return { ...s, lines: live(s) };
     case "freshSettled": return { ...s, heard: "", lines: s.lines.map((l) => (l.gone ? l : settle(l))) };
@@ -355,8 +362,9 @@ function step(s: Home, ev: Event): Home {
 
 /** The words the mic suggests. They always fit the cart. */
 export function phrase(s: Home) {
+  if (s.msg && s.check.length) return `${andList(s.check.slice(0, 3).map((id) => P[id].n)).replace(/ and /, " aur ")} daal do`;
   const has = (product: string) => live(s).find((l) => l.productId === product)?.packs ?? 0;
-  if (s.mode !== "card" && s.mode !== "waiting") return "Ek litre doodh, aur bread";
+  if (s.mode !== "card" && s.mode !== "waiting") return "Paneer butter masala banana hai, 6 log";
   if (has("paneer")) return "Paneer hata do, dahi daal do";
   if (has("dal")) return has("dal") === 1 ? "Dal do kilo kar do" : "Dal ek kilo kar do";
   if (has("cashew")) return has("cashew") > 1 ? "Kaju aadha kilo kar do" : "Kaju do kilo kar do";

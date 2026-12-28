@@ -2,9 +2,9 @@
 /* Rashi's screen, live. The look is RashiView, and every rule is in core/cook.ts. */
 import { useEffect, useReducer, useRef, useState } from "react";
 import { P, qty } from "@/core/catalogue";
-import { COUNTDOWN, cookLoad, cookNext, cookSave, cookSent, cookStart, type Cook, type CookEvent, type Step } from "@/core/cook";
+import { cookLoad, cookNext, cookSave, cookSent, cookStart, type Cook, type CookEvent, type Step } from "@/core/cook";
 import type { ToCook, ToOwner } from "@/core/messages";
-import { NOTICE, replySounds, spokenList, spokenMissing, spokenOff, spokenReply, type Reply } from "@/core/replies";
+import { NOTICE, replySounds, spokenCheck, spokenList, spokenMissing, spokenOff, spokenReply, type Reply } from "@/core/replies";
 import { RashiView } from "@/ui/RashiView";
 import { BadLink } from "./BadLink";
 import { follow, homeCode, post, store } from "./link";
@@ -23,7 +23,7 @@ const PIC: Partial<Record<Step, { w: number; box: string; line: number; p: strin
 const SAY: Partial<Record<Step, string>> = { sent: "कोकिलाबेन को भेज दिया।", coming: "आ रहा है।", delivered: "सामान आ गया।", cancelled: "दाल अब नहीं आ रही।", later: "अभी नहीं। कोकिलाबेन बाद में देखेंगी।", unseen: "कोकिलाबेन ने अभी देखा नहीं है।" };
 const lines = (s: Cook) => s.ids.map(([productId, packs]) => ({ productId, packs }));
 /** What she is about to send, in words: what is needed, what comes off, and what the store doesn't have. */
-const checked = (s: Cook) => [...(s.ids.length ? [spokenList(lines(s))] : []), ...(s.gone.length ? [spokenOff(s.gone)] : []), ...(s.missing.length ? [spokenMissing(s.missing)] : [])].join(" ");
+const checked = (s: Cook) => [...(s.ids.length ? [spokenList(lines(s))] : []), ...(s.gone.length ? [spokenOff(s.gone)] : []), ...(s.missing.length ? [spokenMissing(s.missing)] : []), ...(s.check.length ? [spokenCheck(s.check)] : [])].join(" ");
 /** Below this height the screen shrinks to fit, so no button is ever cut off. */
 const TALL = 720;
 
@@ -67,7 +67,7 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
     if (step === "late" || step === "absent") { setLoud(true); return void say({ text: NOTICE[step], ask: { notice: step } }, () => setLoud(false)); }
     if (step !== "check" && step !== "unsold" && !SAY[step as Step] && step !== "missed") return;
     setLoud(true);
-    void say(step === "unsold" ? { text: spokenMissing(missing), ask: { missing } } : step === "check" ? { text: checked(now), ask: { lines: lines(now), off, missing } } : { text: spokenReply(step, now.gone), files: replySounds(step, now.gone), ask: { reply: step, gone: now.gone } }, () => setLoud(false));
+    void say(step === "unsold" ? { text: spokenMissing(missing), ask: { missing } } : step === "check" ? { text: checked(now), ask: { lines: lines(now), off, missing, check: now.check } } : { text: spokenReply(step, now.gone), files: replySounds(step, now.gone), ask: { reply: step, gone: now.gone } }, () => setLoud(false));
   };
 
   useEffect(() => {
@@ -200,9 +200,9 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
       })),
       // A long list can scroll, so "गलत है" always stays on screen.
       itemsStyle: `display:grid;gap:12px;grid-template-columns:repeat(${Math.min(n, 3)},minmax(0,1fr));${n > 2 ? "" : check ? "min-height:300px" : "min-height:200px"}${n > 3 ? "min-height:120px;overflow-y:auto" : ""}`,
-      say: words, sub: go_ ? "8 मिनट में" + (s.gone.length ? "। " + s.gone.map((id) => P[id].h).join(", ") + " नहीं।" : "।") : check && s.missing.length ? spokenMissing(s.missing) : "", sayStyle: `font-size:${go_ ? 52 : here ? 44 : check ? (n > 6 ? 22 : 26) : 32}px;line-height:${go_ ? 62 : here ? 54 : check ? (n > 6 ? 30 : 36) : 42}px;font-weight:${check ? 700 : 800};text-align:left`,
+      say: words, sub: go_ ? "8 मिनट में" + (s.gone.length ? "। " + s.gone.map((id) => P[id].h).join(", ") + " नहीं।" : "।") : check ? [...(s.missing.length ? [spokenMissing(s.missing)] : []), ...(s.check.length ? [spokenCheck(s.check)] : [])].join(" ") : "", sayStyle: `font-size:${go_ ? 52 : here ? 44 : check ? (n > 6 ? 22 : 26) : 32}px;line-height:${go_ ? 62 : here ? 54 : check ? (n > 6 ? 30 : 36) : 42}px;font-weight:${check ? 700 : 800};text-align:left`,
       waves: loud ? "M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" : "M15 9.2a4 4 0 0 1 0 5.6",
-      barStyle: `height:100%;border-radius:7px;background:#14161F;width:${(s.left / COUNTDOWN) * 100}%;transition:width .9s linear`,
+      barStyle: `height:100%;border-radius:7px;background:#14161F;width:${(s.left / s.total) * 100}%;transition:width .9s linear`,
       wrong: mic,
     };
   }

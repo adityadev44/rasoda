@@ -11,7 +11,7 @@ export type Said = {
   /** Recordings to play one after another, such as Rashi's own notes. */
   tapes?: string[];
   /** What to ask /api/speak for. The server builds the words itself. */
-  ask?: { lines: { productId: string; packs: number }[]; off?: string[]; missing?: string[] } | { notice: "late" | "absent" } | { missing: string[] } | { reply: string; gone: string[] };
+  ask?: { lines: { productId: string; packs: number }[]; off?: string[]; missing?: string[]; check?: string[] } | { notice: "late" | "absent" } | { missing: string[] } | { reply: string; gone: string[] };
 };
 
 let asked: Promise<Voice> | undefined;

@@ -72,7 +72,7 @@ export class KokilabenPrototype extends Component<any> {
   }
   phrase() {
     const s = this.get(), v = id => s.lines.find(l=>l.id===id && !l.gone);
-    if (s.mode!=='card' && s.mode!=='waiting') return 'Ek litre doodh, aur bread';
+    if (s.mode!=='card' && s.mode!=='waiting') return 'Paneer butter masala banana hai, 6 log';
     if (v('paneer')) return 'Paneer hata do, dahi daal do';
     if (v('dal')) return v('dal').packs===1 ? 'Dal do kilo kar do' : 'Dal ek kilo kar do';
     if (v('cashew')) return v('cashew').packs>1 ? 'Kaju aadha kilo kar do' : 'Kaju do kilo kar do';

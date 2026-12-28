@@ -13,6 +13,10 @@ export const Change = z.object({
   amount: size,
   unit: z.enum(["pack", "piece", "g", "kg", "ml", "l"]).nullable().catch(null),
   people: size,
+  /** What it is for, when a dish was asked for: "paneer butter masala, 6 people". */
+  dish: z.string().max(80).optional().catch(undefined),
+  /** The dish needs a little of it, and most kitchens have it. It is named, and not added. */
+  check: z.boolean().optional().catch(undefined),
 });
 export const Interpretation = z.object({ changes: z.array(Change).max(30) });
 export type Change = z.infer<typeof Change>;

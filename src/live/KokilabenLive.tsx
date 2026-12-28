@@ -199,7 +199,7 @@ export function KokilabenLive(props: OwnerProps) {
   }, [s.listening]);
   useEffect(() => {
     if (!s.msg || s.msg === WORKING) return;
-    const t = setTimeout(() => go({ type: "msgSettled" }), 6000);
+    const t = setTimeout(() => go({ type: "msgSettled" }), s.check.length ? 30_000 : 6000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.msg, s.lines]);
@@ -315,7 +315,7 @@ export function KokilabenLive(props: OwnerProps) {
       query: v.query, search: (e: ChangeEvent<HTMLInputElement>) => go({ type: "search", text: e.target.value }), noMatch: !found.length,
       storeMic: !card,
       storeMicStyle: `flex:none;width:50px;height:50px;border:0;border-radius:14px;background:${blue};display:grid;place-items:center;cursor:pointer`,
-      storeMicText: v.msg && !v.listening ? (v.msg === MISSED || v.msg === ONLY_ITEMS ? `${v.msg} “${words}”` : v.msg) : v.listening ? "Listening. Tap when you finish." : v.heard ? "You said “" + v.heard + "”" : "Or tap the mic and say what you need: “" + words + "”",
+      storeMicText: v.msg && !v.listening ? (v.msg === MISSED || v.msg === ONLY_ITEMS || v.check.length ? `${v.msg} “${words}”` : v.msg) : v.listening ? "Listening. Tap when you finish." : v.heard ? "You said “" + v.heard + "”" : "Or tap the mic and say what you need: “" + words + "”",
       products: found.map((id) => {
         const n = card ? (now.find((l) => l.productId === id)?.packs ?? 0) : 0, none = !n && room(v, id) < 1;
         return {

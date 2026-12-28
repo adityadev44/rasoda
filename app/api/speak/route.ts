@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { known } from "@/core/products";
-import { NOTICE, spokenList, spokenMissing, spokenOff, spokenReply } from "@/core/replies";
+import { NOTICE, spokenCheck, spokenList, spokenMissing, spokenOff, spokenReply } from "@/core/replies";
 import { fail, read } from "@/server/http";
 import { allow } from "@/server/limits";
 import { firstOf, pick, speak } from "@/server/providers";
@@ -13,14 +13,14 @@ const missing = z.array(z.string().regex(/^[\p{L}\p{M} ]{1,40}$/u)).max(4);
 const Body = z.union([
   z.object({ missing: missing.min(1) }).strict(),
   z.object({ notice: z.enum(["late", "absent"]) }).strict(),
-  z.object({ lines: z.array(z.object({ productId: id, packs: z.number().int().min(1).max(10) })).max(30), off: z.array(id).max(30).optional(), missing: missing.optional() }).refine((b) => b.lines.length || b.off?.length),
+  z.object({ lines: z.array(z.object({ productId: id, packs: z.number().int().min(1).max(10) })).max(30), off: z.array(id).max(30).optional(), check: z.array(id).max(30).optional(), missing: missing.optional() }).refine((b) => b.lines.length || b.off?.length),
   z.object({ reply: z.enum(["coming", "delivered", "cancelled", "sent", "later", "unseen", "missed"]), gone: z.array(id).max(30) }),
 ]);
 
 function words(body: z.infer<typeof Body>) {
   if ("reply" in body) return spokenReply(body.reply, body.gone);
   if ("notice" in body) return NOTICE[body.notice];
-  return [...("lines" in body && body.lines.length ? [spokenList(body.lines)] : []), ...("off" in body && body.off?.length ? [spokenOff(body.off)] : []), ...(body.missing?.length ? [spokenMissing(body.missing)] : [])].join(" ");
+  return [...("lines" in body && body.lines.length ? [spokenList(body.lines)] : []), ...("off" in body && body.off?.length ? [spokenOff(body.off)] : []), ...(body.missing?.length ? [spokenMissing(body.missing)] : []), ...("check" in body && body.check?.length ? [spokenCheck(body.check)] : [])].join(" ");
 }
 
 export async function POST(req: Request) {
