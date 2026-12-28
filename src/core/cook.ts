@@ -1,6 +1,7 @@
 /* Rashi's whole screen as one state, like home.ts for Kokilaben. */
 import { z } from "zod";
 import { applyChanges, merge } from "./cart";
+import { bigOf } from "./catalogue";
 import type { Change } from "./changes";
 import type { ToCook } from "./messages";
 import { USUALS, known } from "./products";
@@ -40,7 +41,7 @@ export function cookNext(s: Cook, ev: CookEvent): Cook {
     case "missed": case "blocked": return { ...s, step: ev.type, said: null, left: 2 };
     case "heard": {
       const { lines, missing, check } = applyChanges([], ev.said.changes, "cook", (p) => p in USUALS);
-      const no = ev.said.changes.filter((c) => c.action === "remove" && c.productId && !lines.some((l) => l.productId === c.productId)).map((c) => c.productId!), gone = [...new Set(no)].filter((p) => has(s.list, p));
+      const no = ev.said.changes.filter((c) => c.action === "remove" && c.productId && !lines.some((l) => bigOf(l.productId) === bigOf(c.productId!))).map((c) => c.productId!), gone = [...new Set(no)].filter((p) => has(s.list, p));
       if (!lines.length && !gone.length && no.length && (s.list.length || s.way.length)) return { ...s, step: no.some((p) => has(s.way, p)) ? "late" : "absent", said: null, left: 2, missing };
       if (!lines.length && !gone.length) return missing.length ? { ...s, step: "unsold", said: null, left: 2, missing } : cookNext(s, { type: "missed" });
       return { ...s, step: "check", ids: lines.map((l) => [l.productId, l.packs]), gone, left: lines.length > 4 ? 2 * COUNTDOWN : COUNTDOWN, total: lines.length > 4 ? 2 * COUNTDOWN : COUNTDOWN, said: ev.said, missing, check: check.filter((p) => !has(s.list, p)) };

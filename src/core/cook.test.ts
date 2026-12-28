@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { UNSEEN, cookLoad, cookNext, cookSave, cookSent, cookStart, type Cook, type CookEvent } from "./cook";
 import { match } from "./matcher";
-import { read } from "./names";
+import { read, relative } from "./names";
 import type { ToCook } from "./messages";
 
 const run = (s: Cook, ...events: CookEvent[]) => events.reduce(cookNext, s);
@@ -90,4 +90,11 @@ it("says when it is too late, or was never on the list", () => {
 it("opens a screen saved before there was a live list", () => {
   expect(cookLoad('{"version":1,"step":"sent","ids":[["dal",1]],"gone":[],"sentAt":5}')).toMatchObject({ step: "sent", list: [["dal", 1]] });
   expect(cookLoad('{"version":1,"step":"coming","ids":[["dal",1]],"gone":[],"sentAt":5}')).toMatchObject({ step: "coming", list: [] });
+});
+
+it("a smaller pack is a change, not something taken off", () => {
+  const list = run(cookStart(), { type: "talk" }, says("bread khatam"), SEND), text = "bread ka chhota packet kar de";
+  const s = run(list, { type: "talk" }, { type: "heard", said: { text, changes: relative(read(text), text, [{ productId: "bread", packs: 1 }]), source: "matcher", model: "", heardBy: "", costPaise: 0 } });
+  expect([s.step, s.ids, s.gone]).toEqual(["check", [["breadsmall", 1]], []]);
+  expect(run(s, SEND).list).toEqual([["breadsmall", 1]]);
 });
