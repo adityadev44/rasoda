@@ -1,6 +1,7 @@
 /* Checks what the AI said it heard against each product's own names. It never trusts the AI's pick alone. */
 import { P } from "./catalogue";
 import type { Change } from "./changes";
+import { packsFor } from "./cart";
 import { NOT_A_NAME, NUMBERS, OTHER, PEOPLE, PUT, UNITS, VERBS, match, plain } from "./matcher";
 import { MORE } from "./products";
 import { NOT_THESE } from "./shelf";
@@ -106,9 +107,9 @@ export function checkNames(answer: Change[], said: string, inCart: string[] = []
     return said ? { ...c, productId, amount: said.amount, unit: said.unit } : { ...c, productId };
   });
   // The AI may give one thing twice. If we already have it, "do kilo kaju" isn't also something we don't sell.
-  const have = new Set(checked.map((c) => c.productId)), once = checked.filter((c) => c.productId || !things(split(c.heard)).some((t) => t.id && !t.off && have.has(t.id)));
+  const have = new Set(checked.map((c) => c.productId)), once = checked.filter((c) => c.productId || !things(split(c.heard)).some((t) => t.id && !t.off && have.has(t.id))).filter((c) => c.productId || !aTime(c.heard));
   const own = onlyTheirs(once, text);
-  return [...own, ...askedFor(text, own)];
+  return [...own, ...askedFor(text, own).filter((c) => !aTime(c.heard))];
 }
 
 const EACH = new Set("each both dono donon sab sabhi दोनों दोनो सब सभी".split(" ").map(plain));
@@ -123,8 +124,50 @@ function onlyTheirs(changes: Change[], text: string): Change[] {
   });
 }
 
+const set = (words: string) => new Set(words.split(" ").map(plain));
+const DOUBLE = set("double dugna duguna doguna dogunaa twice डबल दुगना दुगुना दोगुना"), HALF = set("aadha adha aadhi half आधा आधी");
+const LESS = set("kam kum less fewer reduce ghata ghatao कम घटा घटाओ"), MORE_OF = set("zyada jyada zyaada badha badhao increase more ज़्यादा ज्यादा बढ़ा बढ़ाओ");
+/** The amount said beside a product, whatever the verb: "ek packet paneer hata do" is one packet. */
+function amountSaid(id: string, phrase: string) {
+  const all = phrase.split(/\s+/).filter(Boolean), flat = all.map((w) => plain(w).replace(/[.,!?।]+$/, "")), kept: string[] = [];
+  for (let i = 0; i < all.length; ) {
+    const verb = VERBS.find((v) => v.words.every((w, j) => flat[i + j] === w));
+    // In "daal do kilo", "do" is two.
+    const n = verb && verb.words.length > 1 && Object.hasOwn(NUMBERS, verb.words.at(-1)!) && Object.hasOwn(UNITS, flat[i + verb.words.length] ?? "") ? verb.words.length - 1 : verb?.words.length;
+    if (n) i += n; else kept.push(all[i++]);
+  }
+  const got = match(kept.join(" ")).find((c) => c.productId === id && c.amount);
+  return got ? { amount: got.amount!, unit: got.unit } : null;
+}
+/** "Double", "half", "a bit less", "take one off": the AI says which item, and code does the sum from what is in the cart. */
+export function relative(changes: Change[], text: string, cart: { productId: string; packs: number }[]): Change[] {
+  const phrases = text.split(JOINS).filter((p) => p.trim());
+  return changes.map((c) => {
+    const id = c.productId;
+    if (!id || c.people) return c;
+    const now = cart.find((l) => l.productId === id)?.packs ?? 0;
+    const phrase = phrases.find((p) => found(id, split(p)).length) ?? (things(split(text)).some((t) => !t.off) ? "" : text), words = split(phrase), has = (s: Set<string>) => words.some((w) => s.has(w));
+    const said = phrase ? amountSaid(id, phrase) : null, packs = (n: number): Change => ({ ...c, action: "set", amount: Math.max(1, n), unit: "pack" });
+    const by = said && !(has(HALF) && !said.unit) ? packsFor(id, said.amount, said.unit) : null;
+    if (c.action === "remove") return now && by && by < now ? packs(now - by) : c;
+    if (now && has(DOUBLE)) return packs(now * 2);
+    if (now && has(HALF) && !said?.unit && !c.unit) return packs(Math.ceil(now / 2));
+    const at = words.findIndex((w) => LESS.has(w) || MORE_OF.has(w)), sign = LESS.has(words[at]) ? -1 : 1;
+    const atLeast = words[at + 1] === "se" && words[at + 2] === words[at]; // "Kam se kam do" is at least two.
+    // "Ek packet kam" is one less. "Kam karke 400 gram" is down to 400 grams.
+    const byThat = words.includes("by") || words.slice(0, Math.max(at, 0)).some((w) => /^\d/.test(w) || Object.hasOwn(NUMBERS, w));
+    if (now && at >= 0 && !atLeast && (!said || byThat)) return packs(now + sign * (by ?? 1));
+    if (now && at >= 0 && said) return { ...c, action: "set", ...said };
+    return said && !c.amount ? { ...c, ...said } : c;
+  });
+}
+
+const LATER = set("kal aaj abhi parso subah shaam sham dopahar raat raat ko jaldi baad mein me tomorrow today tonight morning evening night now later soon baje bje order कल आज अभी परसों सुबह शाम दोपहर रात जल्दी बाद में बजे");
+/** "Kal subah" is a time, not something the store is missing. */
+const aTime = (heard: string) => { const w = split(heard); return w.length > 0 && w.every((x) => LATER.has(x) || NOT_AN_ITEM.has(x) || NOT_A_NAME(x)) && w.some((x) => LATER.has(x)); };
+
 /** The keyword rules, and the items they can tell were asked for but the store doesn't have. */
-export function read(said: string): Change[] { const text = said.replace(MAKE, " "), got = match(text); return [...got, ...askedFor(text, got)]; }
+export function read(said: string): Change[] { const text = said.replace(MAKE, " "), got = match(text); return [...got, ...askedFor(text, got).filter((c) => !aTime(c.heard))]; }
 
 /** Her own word for something the store doesn't have: "a dozen eggs please" is "eggs". Empty if no item is named. */
 export function unsold(heard: string) {

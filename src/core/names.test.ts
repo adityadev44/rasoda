@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { P } from "./catalogue";
 import type { Change } from "./changes";
 import { applyChanges } from "./cart";
-import { checkNames, named, read, unsold } from "./names";
+import { checkNames, named, read, relative, unsold } from "./names";
 import { match, plain } from "./matcher";
 import { MORE } from "./products";
 
@@ -115,4 +115,38 @@ test("what the live AI really said about two kilos of cashews", () => {
   for (const unit of [null, "pack"] as const) expect(checkNames([pick("cashew", "kaju", { amount: 2, unit }), pick(null, "do kilo kaju", { action: "set", amount: 2, unit })], text, CART)).toEqual([pick("cashew", "kaju", { amount: 2, unit: "kg" })]);
   expect(checkNames([pick("cashew", "kaju", { amount: 2, unit: "pack" })], "kaju ke do packet", CART)[0]).toMatchObject({ amount: 2, unit: "pack" });
   expect(ids(checkNames([pick("moong", "moong dal"), pick(null, "dal", { action: "remove" })], "moong dal bhej do", CART))).toContain("add moong");
+});
+
+test("sums on what is in the cart are done by code", () => {
+  const after = (ai: Change[], text: string) => applyChanges(cartNow.map((l) => ({ ...l, reason: "" })), relative(checkNames(ai, text, CART), text, cartNow), "owner").lines.map((l) => [l.productId, l.packs]);
+  const set = (id: string, more = {}) => pick(id, id, { action: "set", ...more }), off = (id: string) => pick(id, id, { action: "remove" });
+  const table: [string, Change[], [string, number][]][] = [
+    ["Dal double kar do", [set("dal")], [["dal", 2], ["paneer", 3]]],
+    ["paneer dugna kar do", [set("paneer", { amount: 2 })], [["dal", 1], ["paneer", 6]]],
+    ["Isko aadha kar do", [set("dal", { amount: 0.5 }), set("paneer", { amount: 0.5 })], [["dal", 1], ["paneer", 2]]],
+    ["paneer aadha kar do", [set("paneer", { amount: 0.5 })], [["dal", 1], ["paneer", 2]]],
+    ["paneer aadha kilo kar do", [set("paneer", { amount: 0.5, unit: "kg" })], [["dal", 1], ["paneer", 3]]],
+    ["Paneer thoda kam kar do", [set("paneer")], [["dal", 1], ["paneer", 2]]],
+    ["paneer thoda zyada kar do", [set("paneer")], [["dal", 1], ["paneer", 4]]],
+    ["Ek packet paneer hata do", [off("paneer")], [["dal", 1], ["paneer", 2]]],
+    ["do paneer hata do", [off("paneer")], [["dal", 1], ["paneer", 1]]],
+    ["paneer 400 gram hata do", [off("paneer")], [["dal", 1], ["paneer", 1]]],
+    ["teen paneer hata do", [off("paneer")], [["dal", 1]]],
+    ["Paneer hata do, dahi daal do", [off("paneer"), pick("curd", "dahi")], [["dal", 1], ["curd", 1]]],
+    ["Do paneer add karo aur dal hata do", [pick("paneer", "paneer"), off("dal")], [["paneer", 5]]],
+    ["daal do kilo kar do", [set("dal", { amount: 2, unit: "kg" })], [["dal", 2], ["paneer", 3]]],
+    ["paneer kam karke 400 gram kar do", [set("paneer", { amount: 400, unit: "g" })], [["dal", 1], ["paneer", 2]]],
+    ["paneer badha kar ek kilo kar do", [set("paneer", { amount: 1, unit: "kg" })], [["dal", 1], ["paneer", 5]]],
+    ["paneer 200 gram kam kar do", [set("paneer", { amount: 200, unit: "g" })], [["dal", 1], ["paneer", 2]]],
+    ["ek packet paneer zyada kar do", [set("paneer", { amount: 1, unit: "pack" })], [["dal", 1], ["paneer", 4]]],
+    ["add one more paneer", [pick("paneer", "paneer", { amount: 1 })], [["dal", 1], ["paneer", 4]]],
+    ["kam se kam do packet paneer", [set("paneer", { amount: 2, unit: "pack" })], [["dal", 1], ["paneer", 2]]],
+    ["पनीर थोड़ा कम कर दो", [pick("paneer", "पनीर", { action: "set" })], [["dal", 1], ["paneer", 2]]],
+    ["दाल डबल कर दो", [pick("dal", "दाल", { action: "set" })], [["dal", 2], ["paneer", 3]]],
+    ["एक पैकेट पनीर हटा दो", [pick("paneer", "पनीर", { action: "remove" })], [["dal", 1], ["paneer", 2]]],
+  ];
+  for (const [text, ai, want] of table) expect([text, after(ai, text)]).toEqual([text, want]);
+});
+test("a time is not an item", () => {
+  for (const [text, heard] of [["Kal subah bhej dena", "kal subah"], ["shaam ko bhejna", "shaam"], ["कल सुबह भेज देना", "कल सुबह"]]) expect(checkNames([pick(null, heard)], text, CART).filter((c) => !c.productId)).toEqual([]);
 });

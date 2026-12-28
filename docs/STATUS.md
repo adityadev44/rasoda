@@ -67,6 +67,7 @@ Asked for by the owner on 28 December 2026. The design checks pass unchanged.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Understanding, Claude: changes that name no product ("sab hata do", "sirf 4 log hain"), dishes, other Indian languages, sums on the cart (`relative` in `src/core/names.ts`), and times such as "kal subah". Words that hold no item now get "I can only change items", not "Didn't catch that", which is kept for silence. README: the value test and the idea. Checked: unit tests, design and flow checks, then the live site.
 - Proper app, live check, Claude Code: found on the live site: a refresh while a save was on its way brought back the older screen and lost the last tap. Each copy now remembers which saves it already contains, so an older one never comes back. Checked: a browser test that failed without the fix, and unit tests with answers lost over several refreshes.
 - Proper app, steps 4 and 5, Claude Code: 100 products, longest name wins, sheets take the keyboard focus, and the real voice test kit. Checked: 232 unit tests, 58 local browser checks, `check-ai.mjs` all right, 32 of 32 new product phrases and 29 of the 30 lines in VOICES.md typed to the real AI (the last one's name was then added). Not checked: real voices and real phones.
 - Proper app, steps 2 and 3, Claude Code: homes, orders and stock in Postgres, Rashi's private link, past orders, delivery. Checked: 222 unit tests, all local browser checks against a throwaway database.

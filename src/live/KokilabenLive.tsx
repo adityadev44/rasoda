@@ -4,7 +4,7 @@
 import { useEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { P, cap, list, qty, rs } from "@/core/catalogue";
 import { addDays, indiaDay, longDay } from "@/core/dates";
-import { MISSED, WORKING, cartTotal, fresh, live, load, next, phrase, price, room, save, type Event, type Home, type Told } from "@/core/home";
+import { MISSED, ONLY_ITEMS, WORKING, cartTotal, fresh, live, load, next, phrase, price, room, save, type Event, type Home, type Told } from "@/core/home";
 import type { ToOwner } from "@/core/messages";
 import { ARRIVES } from "@/core/stage";
 import { plain } from "@/core/matcher";
@@ -315,7 +315,7 @@ export function KokilabenLive(props: OwnerProps) {
       query: v.query, search: (e: ChangeEvent<HTMLInputElement>) => go({ type: "search", text: e.target.value }), noMatch: !found.length,
       storeMic: !card,
       storeMicStyle: `flex:none;width:50px;height:50px;border:0;border-radius:14px;background:${blue};display:grid;place-items:center;cursor:pointer`,
-      storeMicText: v.msg && !v.listening ? (v.msg === MISSED ? `${v.msg} “${words}”` : v.msg) : v.listening ? "Listening. Tap when you finish." : v.heard ? "You said “" + v.heard + "”" : "Or tap the mic and say what you need: “" + words + "”",
+      storeMicText: v.msg && !v.listening ? (v.msg === MISSED || v.msg === ONLY_ITEMS ? `${v.msg} “${words}”` : v.msg) : v.listening ? "Listening. Tap when you finish." : v.heard ? "You said “" + v.heard + "”" : "Or tap the mic and say what you need: “" + words + "”",
       products: found.map((id) => {
         const n = card ? (now.find((l) => l.productId === id)?.packs ?? 0) : 0, none = !n && room(v, id) < 1;
         return {

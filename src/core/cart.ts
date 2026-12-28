@@ -76,6 +76,7 @@ export function applyChanges<L extends Line>(lines: L[], changes: Change[], aske
       // A number of people is how much is needed in all, so it sets the amount and never adds to it.
       const set = c.action === "set" || want.people, again = set || added.includes(id) || changed.includes(id);
       const packs = fit(id, again ? (set ? want.packs : Math.max(out[at].packs, want.packs)) : out[at].packs + want.packs);
+      if (c.action === "set" && packs === out[at].packs && c.unit === "pack") continue;
       out[at] = { ...out[at], packs, reason: want.reason };
       if (!added.includes(id) && !changed.includes(id)) changed.push(id);
     }

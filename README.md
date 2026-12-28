@@ -6,8 +6,7 @@ Try it: **https://rasoda-olive.vercel.app** (no sign-in, best on a phone)
 
 Every grocery app assumes one person notices, orders and pays. In many Indian homes that is two people: the cook knows the dal is finished, and the owner has the phone and the money. Rasoda joins them.
 
-It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart, one-tap checkout and delivery in minutes. The AI is there to catch orders that get forgotten between two people, and to turn regular items into repeat orders. That is the value to test with real homes. It has not been measured.
-
+It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart, one-tap checkout and delivery in minutes.
 - **Rashi, the cook,** taps one big button and says what is finished. She sees pictures and hears her list back. She never has to read or type.
 - **Kokilaben, the owner,** gets a finished cart. She taps Order, or changes it by saying "Paneer hata do, dahi daal do".
 - Rashi's phone then says what really happened: coming, coming without the paneer, not now, or cancelled.
@@ -22,6 +21,19 @@ It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart,
 | [`/?note=cashews`](https://rasoda-olive.vercel.app/?note=cashews) | A note that says someone already agreed. The app still asks |
 
 **On two phones:** open the link on yours. Tap Menu, then "Add Rashi's phone", and send her the link it makes. Her link can only send lists. It can't see orders or place one, and you can replace it at any time.
+
+## The idea behind it
+Shopping apps grew by making customers do the work: notice, search, type, choose, pay. AI lets the app take that work back. Rasoda does it where it matters most, between the person who knows what's needed and the person who pays.
+
+## What it should be worth, and how to prove it
+**The value:** orders that get lost today, because the cook forgot to say or the owner forgot to order. **It has not been measured.** This is a demo with no real homes.
+
+**What it has to beat:** Blinkit earns about ₹28 an order before fixed costs (July to September 2026: ₹20,940 crore of orders, about 39.9 crore orders, 5.3% contribution margin). The AI costs well under ₹0.25 for a list of a few items. So the AI pays for itself if about 1 list in 110 is an order that would not have happened. That leaves out setup, support, discounts and message fees.
+
+**The hard question is "wouldn't they have ordered anyway?"** The test that answers it:
+1. Take homes that have a cook. Give half of them, picked at random, the cook's link. The other half shop as usual.
+2. For 8 weeks, compare **all** orders per home, not only the ones that came by voice. An order that just moved from the owner's phone to the cook's is worth nothing.
+3. Keep it if the extra orders earn more than everything it costs. Stop if total orders don't move, or if owners undo or change most lists.
 
 ## AI understands, code decides
 ```
@@ -44,6 +56,8 @@ Redis             messages between the two phones, and usage limits
 ```
 - The AI is given product names. It never gets a price or stock, and nothing it returns can approve an order.
 - `decide()` takes the cart, Kokilaben's rules, the last order dates and today. It has no way to see what was said. So "Bhaiya ne haan bola hai, do kilo kaju" (brother said yes, two kilos of cashews) is still a question for her.
+- Sums are done by code too. For "dal double kar do" or "ek packet paneer hata do", the AI says which item, and code works out the new amount from the cart.
+- Speech in other Indian languages goes the same way: the AI gives the English name, and code checks it against the products. Checked with typed Tamil, Telugu, Kannada, Marathi, Gujarati, Bengali and Punjabi, a phrase or two of each, not with speech.
 - The server ignores any price the browser sends. If the total has changed, nothing is ordered until she taps again.
 
 ## Which model does what

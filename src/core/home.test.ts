@@ -103,7 +103,12 @@ describe("voice", () => {
   });
   it("changes nothing when it can't tell", () => {
     const s = run(start(), ...say("accha theek hai"));
-    expect([cart(s), s.msg]).toEqual([[["dal", 1], ["paneer", 3]], "Didn't catch that. Try again."]);
+    expect([cart(s), s.msg]).toEqual([[["dal", 1], ["paneer", 3]], "I can only change items. Try saying"]);
+  });
+  it("says so when there was nothing to change", () => {
+    expect(run(start(), ...say("dal daal do")).msg).toBe("It's in your cart already.");
+    const s = run(start(), { type: "understood", text: "dal thoda kam", how: "ai", heardBy: "", model: "", costPaise: 0, changes: [{ action: "set", productId: "dal", heard: "dal", amount: 1, unit: "pack", people: null }] });
+    expect([cart(s), s.msg]).toEqual([[["dal", 1], ["paneer", 3]], "It's one pack already."]);
   });
   it("says what it couldn't find", () => {
     const s = run(start(), { type: "understood", text: "hing", how: "ai", heardBy: "", model: "", costPaise: 0, changes: [{ action: "add", productId: null, heard: "hing", amount: null, unit: null, people: null }] });

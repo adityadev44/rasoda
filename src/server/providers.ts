@@ -2,7 +2,7 @@
    Services are called over plain HTTP. Nothing here logs audio, words or keys. */
 import { P } from "../core/catalogue";
 import { Interpretation, type Change } from "../core/changes";
-import { checkNames } from "../core/names";
+import { checkNames, relative } from "../core/names";
 import { MORE } from "../core/products";
 
 export type Service = "sarvam" | "claude" | "openai";
@@ -169,7 +169,7 @@ export async function understand(p: Provider, text: string, cart: Cart, from: "o
   }
   const { changes } = Interpretation.parse(JSON.parse(answer ?? ""));
   const u = data.usage ?? {};
-  return { changes: checkNames(changes, text, cart.map((l) => l.productId)), model: p.model, costPaise: textCost(p.model, u.prompt_tokens ?? u.input_tokens ?? 0, u.completion_tokens ?? u.output_tokens ?? 0) };
+  return { changes: relative(checkNames(changes, text, cart.map((l) => l.productId)), text, cart), model: p.model, costPaise: textCost(p.model, u.prompt_tokens ?? u.input_tokens ?? 0, u.completion_tokens ?? u.output_tokens ?? 0) };
 }
 
 /* ---- speaking ---- */
