@@ -26,7 +26,8 @@ it("says what really happened", () => {
   expect([s.step, s.ids, s.gone]).toEqual(["coming", [["dal", 1], ["curd", 1]], ["paneer"]]);
   expect(run(s, reply("cancelled", [["dal", 1]])).step).toBe("cancelled");
   expect(run(s, reply("later")).ids).toEqual(s.ids);
-  expect(run(s, reply("restart"))).toEqual(cookSent(1000));
+  expect(run(s, reply("restart", [["dal", 1], ["paneer", 3]]))).toEqual(cookSent(1000));
+  expect(run(s, reply("restart")).step).toBe("idle");
 });
 it("says Kokilaben hasn't looked, after 5 minutes, and still takes her answer", () => {
   const s = cookSent(0);
@@ -58,4 +59,35 @@ it("says the order arrived, unless she has sent a new list since", () => {
   expect([s.step, s.ids, cookLoad(cookSave(s))?.step]).toEqual(["delivered", [["dal", 1]], "delivered"]);
   const waiting = cookSent(0);
   expect(run(waiting, reply("delivered", [["dal", 1]]))).toBe(waiting);
+});
+
+const says = (text: string): CookEvent => ({ type: "heard", said: { text, changes: read(text), source: "matcher", model: "", heardBy: "browser", costPaise: 0 } });
+const SEND: CookEvent = { type: "sent", now: 1 };
+it("keeps one list, adds to it, and takes things off it", () => {
+  let s = run(cookStart(), { type: "talk" }, says("dahi khatam"), SEND, { type: "talk" }, says("shimla mirch aur aloo khatam"), SEND);
+  expect([s.ids, s.list]).toEqual([[["curd", 1], ["capsicum", 1], ["potato", 1]], [["curd", 1], ["capsicum", 1], ["potato", 1]]]);
+  s = run(s, { type: "talk" }, says("yaar yaar shimla mirch galti se add kar diya tha, woh hata do"));
+  expect([s.step, s.ids, s.gone]).toEqual(["check", [], ["capsicum"]]);
+  s = run(s, SEND);
+  expect([s.step, s.list, s.gone]).toEqual(["sent", [["curd", 1], ["potato", 1]], ["capsicum"]]);
+});
+it("shows Kokilaben's changes to the list at once, without a word", () => {
+  const s = run(cookSent(0), reply("cart", [["dal", 1], ["curd", 2]]));
+  expect([s.step, s.ids, s.list]).toEqual(["sent", [["dal", 1], ["curd", 2]], [["dal", 1], ["curd", 2]]]);
+  expect(run(s, reply("cart", [["dal", 1], ["curd", 2]]))).toBe(s);
+  const talking = run(s, { type: "talk" }, reply("cart", [["dal", 1]]));
+  expect([talking.step, talking.list]).toEqual(["listening", [["dal", 1]]]);
+  expect(run(s, reply("cart", [])).step).toBe("idle");
+});
+it("says when it is too late, or was never on the list", () => {
+  const gone = run(cookSent(0), reply("coming", [["dal", 1], ["paneer", 3]]));
+  expect([gone.list, gone.way]).toEqual([[], [["dal", 1], ["paneer", 3]]]);
+  expect(run(gone, { type: "talk" }, says("paneer hata do")).step).toBe("late");
+  expect(run(cookSent(0), { type: "talk" }, says("shimla mirch hata do")).step).toBe("absent");
+  // Kokilaben ordered while she was still taking it off.
+  expect(run(cookSent(0), { type: "talk" }, says("paneer hata do"), reply("coming", [["dal", 1], ["paneer", 3]]), SEND)).toMatchObject({ step: "coming", way: [["dal", 1], ["paneer", 3]] });
+});
+it("opens a screen saved before there was a live list", () => {
+  expect(cookLoad('{"version":1,"step":"sent","ids":[["dal",1]],"gone":[],"sentAt":5}')).toMatchObject({ step: "sent", list: [["dal", 1]] });
+  expect(cookLoad('{"version":1,"step":"coming","ids":[["dal",1]],"gone":[],"sentAt":5}')).toMatchObject({ step: "coming", list: [] });
 });

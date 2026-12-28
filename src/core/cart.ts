@@ -84,5 +84,13 @@ export function applyChanges<L extends Line>(lines: L[], changes: Change[], aske
   return { lines: out, removed, added, changed, missing, out: none, few };
 }
 
+/** What she needs, added to what she already asked for. Asking twice is one line, and the bigger amount wins. */
+export function merge<L extends { productId: string; packs: number }>(before: L[], got: L[], changes: Change[]): L[] {
+  const no = changes.filter((c) => c.action === "remove").map((c) => c.productId), set = changes.filter((c) => c.action === "set").map((c) => c.productId);
+  const kept = before.filter((l) => !no.includes(l.productId) || got.some((g) => g.productId === l.productId))
+    .map((l) => { const g = got.find((x) => x.productId === l.productId); return g && (g.packs > l.packs || set.includes(g.productId)) ? g : l; });
+  return [...kept, ...got.filter((g) => !before.some((l) => l.productId === g.productId))];
+}
+
 export const total = (lines: { productId: string; packs: number }[], price: (id: string) => number = (id) => P[id].pr) =>
   lines.reduce((sum, l) => sum + price(l.productId) * l.packs, 0);

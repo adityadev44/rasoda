@@ -179,7 +179,13 @@ export function KokilabenView({ v }: { v: any }) {
 <h3 style={css("margin: 0; font-size: 16px; line-height: 20px; font-weight: 600")}>{p.n}</h3>
 <div style={css("display: flex; align-items: center; justify-content: space-between; gap: 6px")}>
 <span style={css("display: flex; flex-direction: column; font-size: 14px; line-height: 18px; color: #565B6B")}><span>{p.pk}</span><strong style={css("font-size: 16px; line-height: 20px; color: #14161F")}>{p.price}</strong></span>
-<button type="button" onClick={p.add} aria-label={p.addLabel} style={css(p.addStyle)}>{p.addText}</button>
+{p.count ? (
+<div role="group" aria-label={`${p.n}, ${p.count} in cart`} style={css("flex: 0 1 112px; min-width: 0; display: flex; align-items: center; justify-content: space-between; height: 44px; border-radius: 12px; background: #1D3FB8; color: #FFFFFF")}>
+<button type="button" onClick={p.less} aria-label={`One less ${p.n}`} style={css("flex: 1 1 42px; min-width: 32px; height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer")}>{"−"}</button>
+<span aria-live="polite" style={css("flex: none; min-width: 18px; text-align: center; font-size: 16px; font-weight: 700")}>{p.count}</span>
+<button type="button" onClick={p.more} disabled={p.full} aria-label={`One more ${p.n}`} style={css(`flex: 1 1 42px; min-width: 32px; height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer; opacity: ${p.full ? 0.4 : 1}`)}>{"+"}</button>
+</div>
+) : (<button type="button" onClick={p.add} aria-label={p.addLabel} style={css(p.addStyle)}>{p.addText}</button>)}
 </div>
 </article>
 </Fragment>))}

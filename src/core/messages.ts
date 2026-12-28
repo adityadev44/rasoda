@@ -19,7 +19,8 @@ export const ToOwner = z.object({
   audio: z.string().max(2_800_000).regex(/^data:audio\/(webm|mp4|ogg|wav)[\w;=.,-]*;base64,[A-Za-z0-9+/=]+$/).nullish(),
 });
 export const ToCook = z.object({
-  type: z.enum(["coming", "later", "cancelled", "sent", "restart", "delivered"]), ids: z.array(z.tuple([pid, z.number().int().min(1).max(10)])).max(30), gone: z.array(pid).max(30),
+  /** "cart" is what is in the list now. It is only shown, never spoken. */
+  type: z.enum(["coming", "later", "cancelled", "sent", "restart", "delivered", "cart"]), ids: z.array(z.tuple([pid, z.number().int().min(1).max(10)])).max(30), gone: z.array(pid).max(30),
 });
 export type ToOwner = z.infer<typeof ToOwner>;
 export type ToCook = z.infer<typeof ToCook>;

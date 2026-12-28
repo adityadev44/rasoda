@@ -181,7 +181,7 @@ export function KokilabenLive(props: OwnerProps) {
     const day = indiaDay();
     quietEar(); hush();
     // The same list gives the same order id on every phone, so it can't be ordered twice.
-    go({ type: "incoming", id: seq ? `list-${seq}` : newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio, seq });
+    go({ type: "incoming", id: seq ? `list-${seq}` : newId(), today: day, text: m.text, changes: m.changes, how: m.source, heardBy: m.heardBy, model: m.model, costPaise: m.costPaise, recording: m.audio, seq, join: !!notify });
   };
   useEffect(() => {
     if (!ready || notify || !linked()) return;
@@ -321,6 +321,7 @@ export function KokilabenLive(props: OwnerProps) {
         return {
           n: P[id].n, pk: P[id].pk, price: rs(price(v, id)), art: P[id].art, add: () => { unlock(); go({ type: "add", id }); },
           addText: none ? "Out of stock" : n ? n + " in cart" : "Add", addLabel: none ? `${P[id].n}, out of stock` : n ? `${P[id].n}, ${n} in cart. Add one more` : `Add ${P[id].n}`,
+          count: n, less: () => { unlock(); go({ type: "packs", id, packs: n - 1 }); }, more: () => { unlock(); go({ type: "packs", id, packs: n + 1 }); }, full: n >= room(v, id),
           addStyle: `min-height:44px;min-width:64px;padding:0 10px;border-radius:12px;font:inherit;font-size:${n || none ? 14 : 16}px;font-weight:700;white-space:nowrap;cursor:pointer;border:1.5px solid ${none ? "#C9CCD6" : blue};background:${n ? blue : "#fff"};color:${none ? "#565B6B" : n ? "#fff" : blue}`,
         };
       }),

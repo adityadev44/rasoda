@@ -163,7 +163,7 @@ describe("Rashi's lists", () => {
     const p = run(start(), { type: "order", id: "first-order" }, list("aloo khatam"));
     expect(p.mode).toBe("card");
     const s = confirm(p);
-    expect([s.mode, cart(s), s.told.map((t) => t.type)]).toEqual(["card", [["potato", 1]], ["coming"]]);
+    expect([s.mode, cart(s), s.told.map((t) => t.type)]).toEqual(["card", [["potato", 1]], ["coming", "cart"]]);
   });
   it("ignores a list with nothing in it", () => {
     const s = start();
@@ -268,5 +268,36 @@ describe("stock", () => {
   });
   it("orders the same again", () => {
     expect(cart(run(ordered(start()), { type: "again", lines: [{ productId: "milk", packs: 2 }, { productId: "dal", packs: 1 }] }))).toEqual([["milk", 2], ["dal", 1]]);
+  });
+});
+
+describe("the live list on Rashi's screen", () => {
+  const say = (text: string, seq?: number, join?: boolean): Event => ({ type: "incoming", id: `l-${seq}-id`, today: T, text, changes: read(text), how: "ai", heardBy: "", model: "", costPaise: 0, seq, join });
+  it("hears of every change to her list, and only the newest one is kept", () => {
+    const s = run(start(), say("dahi aur shimla mirch khatam", 1), { type: "add", id: "bread" });
+    expect(last(s)).toEqual({ type: "cart", ids: [["curd", 1], ["capsicum", 1], ["bread", 1]], gone: [] });
+    expect(s.told.filter((t) => t.type === "cart").length).toBe(1);
+    expect(last(run(s, { type: "drop", id: "curd" }))?.ids).toEqual([["capsicum", 1], ["bread", 1]]);
+    expect(run(s, { type: "search", text: "a" }).told).toBe(s.told);
+  });
+  it("takes off what she takes back, and tells Kokilaben", () => {
+    const s = run(start(), say("dahi aur shimla mirch khatam", 1), { type: "add", id: "bread" }, say("yaar shimla mirch galti se add kar diya tha, woh hata do", 2));
+    expect([cart(s), s.msg]).toEqual([[["curd", 1], ["bread", 1]], "Rashi took off capsicum."]);
+    expect(last(s)?.ids).toEqual([["curd", 1], ["bread", 1]]);
+    expect([cart(run(s, say("bread hata do", 3)))]).toEqual([[["curd", 1]]]);
+  });
+  it("is Kokilaben's own cart again once nothing of Rashi's is left", () => {
+    const s = run(start(), say("shimla mirch khatam", 1), { type: "add", id: "bread" }, say("shimla mirch hata do", 2));
+    expect([s.from, s.mode, cart(s), last(s)]).toEqual(["owner", "card", [["bread", 1]], { type: "cart", ids: [], gone: [] }]);
+    const none = run(start(), say("shimla mirch khatam", 1), say("shimla mirch hata do", 2));
+    expect([none.mode, none.lines, none.msg]).toEqual(["none", [], "Rashi took off capsicum."]);
+  });
+  it("adds to the example on /both, where Rashi can see it", () => {
+    expect(cart(run(start(), say("shimla mirch khatam", undefined, true)))).toEqual([["dal", 1], ["paneer", 3], ["capsicum", 1]]);
+    expect(cart(run(start(), say("paneer hata do", undefined, true)))).toEqual([["dal", 1]]);
+  });
+  it("can't take anything off an order that has gone", () => {
+    const s = ordered(run(start(), say("shimla mirch khatam", 1)));
+    expect(run(s, say("shimla mirch hata do", 2)).placed).toEqual(s.placed);
   });
 });

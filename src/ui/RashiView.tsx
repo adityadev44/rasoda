@@ -12,7 +12,7 @@ export function RashiView({ v }: { v: any }) {
 <span style={css("font-size: 22px; line-height: 30px; font-weight: 700")}>{"कोकिलाबेन का रसोड़ा"}</span>
 </header>
 {v.talk ? (<>
-<div style={css("flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px")}>
+<div style={css(`flex: 1; display: flex; flex-direction: column; align-items: center; ${v.talkStyle ?? "justify-content: center; gap: 36px"}`)}>
 <button type="button" onClick={v.mic} aria-label={v.micLabel} style={css(v.micStyle)}>
 {v.listening ? (<>
 <span style={css("display: flex; align-items: center; gap: 12px; height: 130px")}>{v.bars.map((b: any, bIndex: number) => (<Fragment key={bIndex}><span style={css(b.style)}></span></Fragment>))}</span>
@@ -21,7 +21,19 @@ export function RashiView({ v }: { v: any }) {
 <svg width="132" height="132" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2.6" width="6" height="11.4" rx="3" fill="#FFFFFF" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.2M9 21.2h6" /></svg>
 </>) : null}
 </button>
-<p aria-live="polite" style={css("margin: 0; font-size: 52px; line-height: 64px; font-weight: 800; text-align: center")}>{v.talkText}</p>
+<p aria-live="polite" style={css(`margin: 0; ${v.talkTextStyle ?? "font-size: 52px; line-height: 64px"}; font-weight: 800; text-align: center`)}>{v.talkText}</p>
+{v.now ? (
+<section aria-label={v.now.title} style={css("width: 100%; flex: none; display: flex; flex-direction: column; gap: 10px")}>
+<h2 style={css("margin: 0; font-size: 24px; line-height: 32px; font-weight: 700")}>{v.now.title}</h2>
+<div style={css("display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr))")}>
+{v.now.items.map((i: any, iIndex: number) => (<div key={iIndex} style={css("box-sizing: border-box; min-width: 0; background: #fff; border-radius: 20px; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; color: #14161F")}>
+<svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><path d={i.art.a} fill={i.art.af} /><path d={i.art.b} fill={i.art.bf} /><path d={i.art.c} fill={i.art.cf} /><path d={i.art.d} fill={i.art.df} /><path d={i.art.e} fill={i.art.ef} /></svg>
+<span style={css("font-size: 19px; line-height: 26px; font-weight: 700; text-align: center")}>{i.h}</span>
+<span style={css("font-size: 17px; line-height: 22px; font-weight: 500; font-family: 'Anek Latin', system-ui, sans-serif")}>{i.q}</span>
+</div>))}
+</div>
+</section>
+) : null}
 </div>
 </>) : null}
 {v.shows ? (<>
@@ -37,7 +49,7 @@ export function RashiView({ v }: { v: any }) {
 </div>
 {v.after ? (<>
 <div style={css("display: flex; justify-content: center")}>
-<svg width={v.picW} height="150" viewBox={v.picBox} fill="none" stroke={v.ink} strokeWidth={v.picLine} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={v.picFill} fill={v.ink} /><path d={v.pic} /></svg>
+<svg width={v.picW} height={v.picH ?? 150} viewBox={v.picBox} fill="none" stroke={v.ink} strokeWidth={v.picLine} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={v.picFill} fill={v.ink} /><path d={v.pic} /></svg>
 </div>
 </>) : null}
 <button type="button" onClick={v.hear} aria-label="फिर से सुनिए" style={css("display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 84px; padding: 6px 8px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer")}>

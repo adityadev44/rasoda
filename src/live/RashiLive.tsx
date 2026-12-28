@@ -4,7 +4,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { P, qty } from "@/core/catalogue";
 import { COUNTDOWN, cookLoad, cookNext, cookSave, cookSent, cookStart, type Cook, type CookEvent, type Step } from "@/core/cook";
 import type { ToCook, ToOwner } from "@/core/messages";
-import { replySounds, spokenList, spokenMissing, spokenReply, type Reply } from "@/core/replies";
+import { NOTICE, replySounds, spokenList, spokenMissing, spokenOff, spokenReply, type Reply } from "@/core/replies";
 import { RashiView } from "@/ui/RashiView";
 import { BadLink } from "./BadLink";
 import { follow, homeCode, post, store } from "./link";
@@ -22,6 +22,8 @@ const PIC: Partial<Record<Step, { w: number; box: string; line: number; p: strin
 };
 const SAY: Partial<Record<Step, string>> = { sent: "कोकिलाबेन को भेज दिया।", coming: "आ रहा है।", delivered: "सामान आ गया।", cancelled: "दाल अब नहीं आ रही।", later: "अभी नहीं। कोकिलाबेन बाद में देखेंगी।", unseen: "कोकिलाबेन ने अभी देखा नहीं है।" };
 const lines = (s: Cook) => s.ids.map(([productId, packs]) => ({ productId, packs }));
+/** What she is about to send, in words: what is needed, what comes off, and what the store doesn't have. */
+const checked = (s: Cook) => [...(s.ids.length ? [spokenList(lines(s))] : []), ...(s.gone.length ? [spokenOff(s.gone)] : []), ...(s.missing.length ? [spokenMissing(s.missing)] : [])].join(" ");
 /** Below this height the screen shrinks to fit, so no button is ever cut off. */
 const TALL = 720;
 
@@ -31,12 +33,12 @@ export type CookProps = {
   sent?: boolean;
   /** On /both the two screens talk directly. */
   notify?: (list: ToOwner) => void;
-  reply?: ToCook | null;
+  replies?: ToCook[];
 };
 
 const asText = (audio: Blob) => new Promise<string | null>((done) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.onerror = () => done(null); r.readAsDataURL(audio); });
 
-export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps) {
+export function RashiLive({ page, code: asked, sent, notify, replies }: CookProps) {
   const ref = useRef<Cook>(null as unknown as Cook);
   ref.current ??= sent ? cookSent(0) : cookStart();
   const [, draw] = useReducer((n: number) => n + 1, 0);
@@ -50,6 +52,8 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
   const ear = useRef<Ear | null>(null), turn = useRef(0), note = useRef<Blob | undefined>(undefined);
   /** She has no text box, so when the server can't hear her the phone's own listening takes the next try. */
   const own = useRef(false);
+  /** How many answers from the other half of /both have been used. */
+  const used = useRef(0);
   const s = ref.current;
 
   const go = (ev: CookEvent) => {
@@ -59,10 +63,11 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
     draw();
   };
   const speak = () => {
-    const now = ref.current, step = now.step as Reply | "check" | "unsold", missing = now.missing;
+    const now = ref.current, step = now.step as Reply | "check" | "unsold" | "late" | "absent", missing = now.missing, off = now.gone;
+    if (step === "late" || step === "absent") { setLoud(true); return void say({ text: NOTICE[step], ask: { notice: step } }, () => setLoud(false)); }
     if (step !== "check" && step !== "unsold" && !SAY[step as Step] && step !== "missed") return;
     setLoud(true);
-    void say(step === "unsold" ? { text: spokenMissing(missing), ask: { missing } } : step === "check" ? { text: [spokenList(lines(now)), ...(missing.length ? [spokenMissing(missing)] : [])].join(" "), ask: { lines: lines(now), missing } } : { text: spokenReply(step, now.gone), files: replySounds(step, now.gone), ask: { reply: step, gone: now.gone } }, () => setLoud(false));
+    void say(step === "unsold" ? { text: spokenMissing(missing), ask: { missing } } : step === "check" ? { text: checked(now), ask: { lines: lines(now), off, missing } } : { text: spokenReply(step, now.gone), files: replySounds(step, now.gone), ask: { reply: step, gone: now.gone } }, () => setLoud(false));
   };
 
   useEffect(() => {
@@ -81,9 +86,14 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
   }, []);
 
   const answered = (all: ToCook[]) => {
-    const was = ref.current;
-    for (const r of all) go({ type: "reply", reply: r, now: Date.now() });
-    if (ref.current !== was && ref.current.held === was.held && all.at(-1)?.type !== "restart") speak();
+    let news = false;
+    for (const r of all) {
+      const was = ref.current;
+      go({ type: "reply", reply: r, now: Date.now() });
+      // A change to the list is only shown. Saying each one aloud would never end.
+      if (r.type !== "cart" && ref.current !== was && ref.current.held === was.held) news = r.type !== "restart";
+    }
+    if (news) speak();
   };
   useEffect(() => {
     if (!ready || notify) return;
@@ -93,7 +103,7 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (ready && reply) answered([reply]); }, [reply, ready]);
+  useEffect(() => { if (ready && replies && replies.length > used.current) { const more = replies.slice(used.current); used.current = replies.length; answered(more); } }, [replies, ready]);
 
   // Not seen after 5 minutes.
   useEffect(() => {
@@ -153,7 +163,7 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
       done: async (h) => {
         if (!still()) return;
         go({ type: "working" });
-        const got = await understand(h.text, [], "cook");
+        const got = await understand(h.text, ref.current.list.map(([productId, packs]) => ({ productId, packs })), "cook");
         if (!still()) return;
         note.current = h.audio;
         go({ type: "heard", said: { text: h.text, changes: got.changes, source: got.how, model: got.model, heardBy: h.heardBy, costPaise: got.costPaise + h.costPaise } });
@@ -167,23 +177,26 @@ export function RashiLive({ page, code: asked, sent, notify, reply }: CookProps)
 
   /* The prototype's renderVals(), fed by the real state. */
   function values() {
-    const on = s.step === "listening", talk = on || ["idle", "working", "missed", "unsold", "blocked"].includes(s.step), check = s.step === "check", go_ = s.step === "coming", here = s.step === "delivered";
-    const all: [string, number][] = [...s.ids, ...(go_ ? s.gone : []).map((id) => [id, 0] as [string, number])], n = all.length;
-    const size = n === 1 ? 130 : n === 2 ? (check ? 132 : 100) : n > 6 ? 50 : 78, pic = PIC[s.step] ?? PIC.sent;
+    const on = s.step === "listening", talk = on || ["idle", "working", "missed", "unsold", "late", "absent", "blocked"].includes(s.step), check = s.step === "check", go_ = s.step === "coming", here = s.step === "delivered";
+    const all: [string, number][] = [...s.ids, ...(go_ || check || s.step === "sent" ? s.gone : []).map((id) => [id, 0] as [string, number])], n = Math.max(1, all.length);
+    const now = s.list.length ? s.list : s.way;
+    const size = n === 1 ? 130 : n === 2 ? (check ? 132 : 100) : n > 6 || (n > 3 && !talk && !check) ? 50 : 78, tight = size === 50, pic = PIC[s.step] ?? PIC.sent;
     const still = typeof matchMedia !== "undefined" && ready && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const wave = (i: number) => Math.abs(Math.sin(beat * 0.8 + i * 1.1 + 0.7)), tall = (i: number) => 34 + Math.round(90 * (level === null || still ? wave(i) : Math.min(1, level * (0.6 + 0.6 * wave(i)))));
-    const words = check ? spokenList(lines(s)) : (SAY[s.step] ?? "");
+    const words = check ? [...(s.ids.length ? [spokenList(lines(s))] : []), ...(s.gone.length ? [spokenOff(s.gone)] : [])].join(" ") : (SAY[s.step] ?? "");
     return {
       frame: page ? `width:100%;max-width:480px;margin:0 auto;height:${zoom < 1 ? `calc(100dvh / ${zoom.toFixed(3)});zoom:${zoom.toFixed(3)}` : "100dvh"};` : "width:390px;max-width:100%;height:844px;",
-      ground: go_ ? "#0B6B3A" : "#FFC93C", ink: go_ ? "#FFFFFF" : "#14161F", picW: pic.w, picBox: pic.box, picLine: pic.line, pic: pic.p, picFill: pic.f,
+      ground: go_ ? "#0B6B3A" : "#FFC93C", ink: go_ ? "#FFFFFF" : "#14161F", picW: tight ? pic.w / 2 : pic.w, picH: tight ? 75 : 150, picBox: pic.box, picLine: pic.line, pic: pic.p, picFill: pic.f,
       talk, listening: on, idle: talk && !on, shows: !talk, checking: check, after: !talk && !check,
-      talkText: on ? "सुन रही हूँ" : ({ working: "एक सेकंड", missed: "फिर से बोलिए", unsold: spokenMissing(s.missing), blocked: "माइक चालू कीजिए" } as Partial<Record<Step, string>>)[s.step] ?? "बोलिए", micLabel: on ? "बोलना हो गया" : "बोलिए",
+      talkText: on ? "सुन रही हूँ" : ({ working: "एक सेकंड", missed: "फिर से बोलिए", unsold: spokenMissing(s.missing), late: NOTICE.late, absent: NOTICE.absent, blocked: "माइक चालू कीजिए" } as Partial<Record<Step, string>>)[s.step] ?? "बोलिए", micLabel: on ? "बोलना हो गया" : "बोलिए",
       mic, again: mic, hear: () => { unlock(); speak(); },
-      micStyle: `width:290px;height:290px;border:0;border-radius:50%;background:#1D3FB8;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 ${on ? 20 : 0}px rgba(29,63,184,.28)`,
+      talkStyle: talk && now.length ? "justify-content:flex-start;gap:26px;min-height:0;overflow-y:auto" : "justify-content:center;gap:36px", talkTextStyle: talk && now.length ? "font-size:38px;line-height:48px" : "font-size:52px;line-height:64px",
+      now: now.length ? { title: s.list.length ? "अभी की लिस्ट" : "आ रहा है", items: now.map(([id, k]) => ({ art: P[id].art, h: P[id].h, q: qty(id, k) })) } : null,
+      micStyle: `flex:none;width:${now.length ? 190 : 290}px;height:${now.length ? 190 : 290}px;${now.length ? "margin-top:20px;" : ""}border:0;border-radius:50%;background:#1D3FB8;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 ${on ? 20 : 0}px rgba(29,63,184,.28)`,
       bars: [0, 1, 2, 3, 4].map((i) => ({ style: `display:block;width:16px;border-radius:8px;background:#fff;height:${on ? tall(i) : 40}px` })),
       items: all.map(([id, k]) => ({
         art: P[id].art, h: P[id].h, q: k ? qty(id, k) : "नहीं", no: !k, size, imgStyle: `display:block;opacity:${k ? 1 : 0.35}`,
-        style: `box-sizing:border-box;min-width:0;background:#fff;border-radius:24px;padding:${n > 6 ? "8px 4px 6px" : "18px 4px 16px"};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${n > 6 ? 0 : 4}px;color:#14161F`,
+        style: `box-sizing:border-box;min-width:0;background:#fff;border-radius:24px;padding:${tight ? "8px 4px 6px" : "18px 4px 16px"};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${tight ? 0 : 4}px;color:#14161F`,
       })),
       // A long list can scroll, so "गलत है" always stays on screen.
       itemsStyle: `display:grid;gap:12px;grid-template-columns:repeat(${Math.min(n, 3)},minmax(0,1fr));${n > 2 ? "" : check ? "min-height:300px" : "min-height:200px"}${n > 3 ? "min-height:120px;overflow-y:auto" : ""}`,

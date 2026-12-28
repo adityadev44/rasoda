@@ -156,3 +156,10 @@ test("sums on what is in the cart are done by code", () => {
 test("a time is not an item", () => {
   for (const [text, heard] of [["Kal subah bhej dena", "kal subah"], ["shaam ko bhejna", "shaam"], ["कल सुबह भेज देना", "कल सुबह"]]) expect(checkNames([pick(null, heard)], text, CART).filter((c) => !c.productId)).toEqual([]);
 });
+
+test("running low is not less of it", () => {
+  for (const text of ["paneer kam hai", "paneer thoda kam bacha hai", "पनीर कम है"]) expect(relative([pick("paneer", "paneer")], text, cartNow)[0]).toMatchObject({ action: "add", amount: null });
+});
+test("a mistake she explains is only taken off", () => {
+  for (const text of ["yaar yaar shimla mirch galti se add kar diya tha wo hata do", "यार यार शिमला मिर्च गलती से ऐड कर दिया था वो हटा दो", "shimla mirch galti se add ho gaya, hata do", "Galti se shimla mirch bol diya tha, nahi chahiye"]) expect(read(text).map((c) => [c.action, c.productId])).toEqual([["remove", "capsicum"]]);
+});

@@ -53,6 +53,9 @@ const longest = <T extends { words: string[] }>(a: T, b: T) => b.words.length - 
 VERBS.push(...FRONT); VERBS.sort(longest);
 const PRODUCTS = Object.entries(MORE).flatMap(([id, m]) => m.aliases.map((a) => ({ id, words: plain(a).split(" ") }))).concat(NOT_THESE.map((a) => ({ id: "", words: plain(a).split(" ") }))).sort(longest);
 
+/** "Galti se add kar diya tha, woh hata do": what she did before is not what she asks for now. */
+const BEFORE = /(?:^|\s)(?:add|daal|dal|ऐड|एड|डाल|bol|बोल|likh|लिख|mangwa|मंगवा)\s+(?:(?:kar|ho|कर|हो)\s+)?(?:diya|dia|di|diye|gaya|gayi|gya|दिया|दी|दिए|गया|गई|गयी)(?:\s+(?:tha|thi|the|hai|था|थी|थे|है))?(?=[\s.,!?।]|$)(?=.*(?:hata|hataa|hatao|nikal|nikaal|nahi chahiye|cancel|remove|हटा|निकाल|नहीं चाहिए|नही चाहिए|कैंसल))/gis;
+
 type Item = { id: string; heard: string; amount: number | null; unit: Change["unit"]; clause: number; action?: Verb["is"] };
 type Token = { t: "item"; item: Item } | { t: "amount"; n: number; unit: Change["unit"]; clause: number } | { t: "people"; n: number } | { t: "verb"; verb: Verb; clause: number };
 
@@ -61,7 +64,7 @@ const productAt = (all: string[], at: number) => PRODUCTS.find((p) => starts(all
 
 export function match(text: string): Change[] {
   // "2kg" becomes "2 kg". Commas and full stops become ".", so we know where a phrase ends. "1.5" stays whole.
-  const all = plain(text).replace(/(\d)([^\d.\s])/g, "$1 $2").replace(/([^\d.\s])(\d)/g, "$1 $2")
+  const all = plain(text.replace(BEFORE, " ")).replace(/(\d)([^\d.\s])/g, "$1 $2").replace(/([^\d.\s])(\d)/g, "$1 $2")
     .replace(/(\d)\.(\d)/g, "$1_$2").replace(/[.,;!?।|\n]+/g, " . ").replace(/[“”"()\-–—:/]/g, " ")
     .split(/\s+/).filter(Boolean).map((w) => w.replace("_", "."));
   const value = (w?: string) => (w === undefined ? undefined : /^\d+(\.\d+)?$/.test(w) ? Number(w) : Object.hasOwn(NUMBERS, w) ? NUMBERS[w] : undefined);

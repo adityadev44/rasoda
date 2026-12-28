@@ -161,6 +161,9 @@ export function relative(changes: Change[], text: string, cart: { productId: str
     const atLeast = words[at + 1] === "se" && words[at + 2] === words[at]; // "Kam se kam do" is at least two.
     // "Ek packet kam" is one less. "Kam karke 400 gram" is down to 400 grams.
     const byThat = words.includes("by") || words.slice(0, Math.max(at, 0)).some((w) => /^\d/.test(w) || Object.hasOwn(NUMBERS, w));
+    // "Paneer kam hai" is running low, so it is needed. "Paneer kam kar do" is less of it.
+    const low = LESS.has(words[at]) && /^(hai|hain|he|h|bacha|bachi|bache|raha|rahi|ho|है|हैं|बचा|बची|बचे|रहा|रही|हो)$/.test(words[at + 1] ?? "");
+    if (low) return said && !c.amount ? { ...c, ...said } : c;
     if (now && at >= 0 && !atLeast && (!said || byThat)) return packs(now + sign * (by ?? 1));
     if (now && at >= 0 && said) return { ...c, action: "set", ...said };
     if (now && !said && !c.amount && more.has(phrase)) return packs(now + 1);

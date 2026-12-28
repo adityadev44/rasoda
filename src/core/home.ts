@@ -1,6 +1,6 @@
 /* Kokilaben's whole screen as one state. Every tap, AI answer and message is an event, and nothing else changes it. */
 import { z } from "zod";
-import { applyChanges, total, type Line } from "./cart";
+import { applyChanges, merge, total, type Line } from "./cart";
 import { P, qty } from "./catalogue";
 import { Change } from "./changes";
 import { addDays } from "./dates";
@@ -18,7 +18,7 @@ const LineShape = z.object({
 });
 /** How one sentence was understood, for "How AI made this order". */
 const Read = z.object({ text: z.string(), understood: z.string(), how: z.enum(["saved", "ai", "matcher"]), heardBy: z.string(), model: z.string(), costPaise: z.number() });
-const Told = z.object({ n: z.number(), type: z.enum(["coming", "later", "cancelled", "sent", "restart", "delivered"]), ids: z.array(z.tuple([id, packs])), gone: z.array(id) });
+const Told = z.object({ n: z.number(), type: z.enum(["coming", "later", "cancelled", "sent", "restart", "delivered", "cart"]), ids: z.array(z.tuple([id, packs])), gone: z.array(id) });
 const Pending = z.object({ id: z.string(), kind: z.enum(["tap", "auto"]), lines: z.array(z.object({ productId: id, packs })), total: z.number() });
 const Shape = z.object({
   version: z.literal(VERSION),
@@ -90,7 +90,7 @@ export type Event =
   | { type: "again"; lines: { productId: string; packs: number }[] }
   | { type: "notNow" } | { type: "reopen" } | { type: "always" } | { type: "keepAsking" } | { type: "undo" } | { type: "stopRule" }
   | { type: "nextWeek"; id: string; today: string }
-  | { type: "incoming"; id: string; today: string; text: string; changes: Change[]; how: "ai" | "matcher"; heardBy: string; model: string; costPaise: number; recording?: string | null; seq?: number };
+  | { type: "incoming"; id: string; today: string; text: string; changes: Change[]; how: "ai" | "matcher"; heardBy: string; model: string; costPaise: number; recording?: string | null; seq?: number; /** Rashi can see the example on her own screen, as on /both, so her next list adds to it. */ join?: boolean };
 
 export const MISSED = "Didn't catch that. Try again.", ONLY_ITEMS = "I can only change items. Try saying", SAME = "It's in your cart already.", LEAST = "It's one pack already.", WORKING = "Got it. One second.", BUSY = "Voice is busy. Type it instead.", REFUSED = "Type it instead.";
 /** "We don't have eggs or hing yet." */
@@ -128,12 +128,22 @@ const settle = (l: HomeLine): HomeLine => ({ productId: l.productId, packs: l.pa
 const pairs = (lines: { productId: string; packs: number }[]) => lines.map((l) => [l.productId, l.packs] as [string, number]);
 
 /** Adds something to tell Rashi. */
-const tell = (s: Home, type: Told["type"], lines: { productId: string; packs: number }[] = [], gone: string[] = []): Home => ({ ...s, told: [...s.told, { n: (s.told.at(-1)?.n ?? 0) + 1, type, ids: pairs(lines), gone }].slice(-8) });
+const tell = (s: Home, type: Told["type"], lines: { productId: string; packs: number }[] = [], gone: string[] = []): Home => ({ ...s, told: [...s.told.filter((t) => t.type !== "cart" || t.n <= s.toldTo), { n: (s.told.at(-1)?.n ?? 0) + 1, type, ids: pairs(lines), gone }].slice(-8) });
+
+/** Rashi's list is open on Kokilaben's phone. */
+const theirs = (s: Home) => s.from === "cook" && (s.mode === "card" || s.mode === "waiting");
+const CHANGES_LIST = ["add", "packs", "drop", "understood", "incoming", "again", "repriced"];
+/** Rashi's screen shows the list as it is now, so she hears of every change to it that isn't news already. */
+function share(before: Home, now: Home, ev: Event): Home {
+  if (now === before || !CHANGES_LIST.includes(ev.type) || now.told.at(-1)?.n !== before.told.at(-1)?.n) return now;
+  if (theirs(now)) return ev.type !== "incoming" && theirs(before) && JSON.stringify(pairs(live(now))) === JSON.stringify(pairs(live(before))) ? now : tell(now, "cart", live(now));
+  return theirs(before) && (now.mode === "none" || now.mode === "card") ? tell(now, "cart") : now;
+}
 
 /** An empty card is never shown. */
 function notEmpty(s: Home): Home {
   if (s.mode !== "card" || live(s).length) return s;
-  if (s.from === "cook") return tell({ ...s, mode: "waiting", lines: s.orig, open: null }, "later");
+  if (s.from === "cook") return tell({ ...s, mode: "waiting", lines: s.orig, open: null }, "later", s.orig);
   return { ...s, mode: "none", lines: [], open: null };
 }
 
@@ -168,13 +178,6 @@ export function describe(changes: Change[]): string {
 const cartKey = (s: Home) => JSON.stringify([pairs(live(s)), cartTotal(s)]);
 const today = (s: Home, now: string) => addDays(now, 7 * (s.week - 1));
 
-/** What she needs, added to what she already asked for. Asking twice is one line, and the bigger amount wins. */
-function merge(before: HomeLine[], got: HomeLine[], changes: Change[]): HomeLine[] {
-  const no = changes.filter((c) => c.action === "remove").map((c) => c.productId), set = changes.filter((c) => c.action === "set").map((c) => c.productId);
-  const kept = before.filter((l) => !no.includes(l.productId) || got.some((g) => g.productId === l.productId))
-    .map((l) => { const g = got.find((x) => x.productId === l.productId); return g && (g.packs > l.packs || set.includes(g.productId)) ? g : l; });
-  return [...kept, ...got.filter((g) => !before.some((l) => l.productId === g.productId))];
-}
 const after = (s: Home) => s.inbox.reduce((h, ev) => next(h, ev), { ...s, inbox: [] } as Home);
 
 /** Rashi's list goes to one card, unless every item in it has a rule that allows it. */
@@ -184,11 +187,12 @@ function cookList(s: Home, lines: HomeLine[], ev: { id: string; today: string },
   return { ...card, pending: { id: ev.id, kind: "auto", lines: lines.map((l) => ({ productId: l.productId, packs: l.packs })), total: total(lines) } };
 }
 
-export function next(s: Home, ev: Event): Home {
+export const next = (s: Home, ev: Event): Home => share(s, step(s, ev), ev);
+function step(s: Home, ev: Event): Home {
   // While an order is on its way, the cart can't change under it.
   if (s.pending && ["add", "drop", "packs", "toggle", "listen", "heard", "understood", "typed", "order", "notNow", "nextWeek"].includes(ev.type)) return s;
   switch (ev.type) {
-    case "restart": return { ...tell({ ...fresh(ev.today, ev.note), told: s.told, toldTo: s.toldTo, seq: s.seq, linked: s.linked, ...(s.own ? { own: true, ...empty, times: {}, lastOrdered: {} } : {}) }, "restart") };
+    case "restart": { const first: Home = { ...fresh(ev.today, ev.note), told: s.told, toldTo: s.toldTo, seq: s.seq, linked: s.linked, ...(s.own ? { own: true, ...empty, times: {}, lastOrdered: {} } : {}) }; return tell(first, "restart", first.lines); }
     case "sheet": return { ...s, sheet: ev.sheet };
     case "linked": return s.linked ? s : { ...s, linked: true };
     case "own": {
@@ -295,7 +299,7 @@ export function next(s: Home, ev: Event): Home {
     case "notNow": {
       if (s.mode !== "card") return s;
       const shut: Home = { ...s, listening: false, heard: "", msg: "", typing: false, open: null, playing: "", lines: live(s).map(settle) };
-      return s.from === "cook" ? tell({ ...shut, mode: "waiting" }, "later") : { ...shut, mode: "none", lines: [] };
+      return s.from === "cook" ? tell({ ...shut, mode: "waiting" }, "later", live(s)) : { ...shut, mode: "none", lines: [] };
     }
     case "reopen": return s.mode === "waiting" ? { ...s, mode: "card" } : s;
     case "always": {
@@ -328,17 +332,23 @@ export function next(s: Home, ev: Event): Home {
       const sorry = short(read, (p) => room(s, p)), sold = read.out.map((p): HomeLine => L(p, 1, ""));
       const open = s.mode === "card" || s.mode === "waiting";
       // A second list adds to one she hasn't ordered yet. The example note makes way for the first real one.
-      const earlier = open && s.from === "cook" && s.note && s.note.how !== "saved" ? s.note : null;
+      const earlier = open && s.from === "cook" && s.note && (s.note.how !== "saved" || ev.join) ? s.note : null;
       const mine = earlier ? live(s).filter((l) => l.by === "cook").map(settle) : [], lines = merge(mine, got, ev.changes);
-      if (!got.length && lines.length === mine.length) return sorry || now !== s ? { ...now, msg: sorry || s.msg } : s;
-      const keep = open ? live(s).filter((l) => l.by === "owner" && !lines.some((g) => g.productId === l.productId)).map(settle) : [];
+      const no = ev.changes.filter((c) => c.action === "remove").map((c) => c.productId);
+      // She knows what is in the kitchen, so she can take off what Kokilaben added too. Kokilaben is told.
+      const keep = open ? live(s).filter((l) => l.by === "owner" && !lines.some((g) => g.productId === l.productId) && !(earlier && no.includes(l.productId))).map(settle) : [];
+      const off = earlier ? live(s).filter((l) => ![...lines, ...keep].some((x) => x.productId === l.productId)).map((l) => P[l.productId].n.toLowerCase()) : [];
+      const took = off.length ? `Rashi took off ${off.length < 2 ? off[0] : `${off.slice(0, -1).join(", ")} and ${off.at(-1)}`}.` : "";
+      if (!got.length && lines.length === mine.length && !took) return sorry || now !== s ? { ...now, msg: sorry || s.msg } : s;
       const note: Read = { text: ev.text, understood: describe(ev.changes), how: ev.how, heardBy: ev.heardBy, model: ev.model, costPaise: ev.costPaise };
       if (earlier) Object.assign(note, { text: `${earlier.text} ${ev.text}`, understood: [earlier.understood, note.understood].filter(Boolean).join(", then "), costPaise: earlier.costPaise + ev.costPaise });
       const base: Home = { ...now, note, said: earlier ? s.said : [], tapes: [...(earlier ? s.tapes : []), ...(ev.recording ? [ev.recording] : [])] };
-      if (!lines.length && !keep.length) return { ...base, mode: "none", from: "owner", lines: [], orig: [], note: null, tapes: [], open: null };
+      if (!lines.length && !keep.length) return { ...base, mode: "none", from: "owner", lines: [], orig: [], note: null, tapes: [], open: null, msg: took || s.msg };
+      // Nothing of hers is left, so what Kokilaben added is simply Kokilaben's cart.
+      if (!lines.length) return { ...base, mode: "card", from: "owner", lines: keep, orig: [], note: null, tapes: [], open: null, msg: took || s.msg };
       const list = cookList(base, lines, ev, keep, !!earlier);
       return { ...list, // What is sold out counts as asked for, so Rashi hears that it isn't coming.
-        orig: [...(earlier ? merge(s.orig, got, ev.changes) : lines), ...sold.filter((l) => !lines.some((x) => x.productId === l.productId) && !s.orig.some((x) => earlier && x.productId === l.productId))], msg: sorry && !list.pending ? sorry : list.msg };
+        orig: [...(earlier ? merge(s.orig, got, ev.changes) : lines), ...sold.filter((l) => !lines.some((x) => x.productId === l.productId) && !s.orig.some((x) => earlier && x.productId === l.productId))], msg: list.pending ? list.msg : [took, sorry].filter(Boolean).join(" ") || list.msg };
     }
   }
 }

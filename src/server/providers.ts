@@ -117,6 +117,7 @@ For each item mentioned give one change, also for food or household items that a
 - people: how many people, only on items the count was said for, such as "paneer bhi, chhe log hain". Otherwise null.
 
 Examples of items not in the list: "hing khatam" is one change, add, productId "not_sold", heard "hing". "आम भी डाल दो, और एक किलो चावल" is two: add "not_sold", heard "आम", and add rice, 1 kg. "please add two packs of cheese" is one: add "not_sold", heard "cheese", amount 2, unit pack.
+Example of a mistake: "yaar shimla mirch galti se add kar diya tha, woh hata do" is one change, remove capsicum. What she says happened before is not a request.
 Examples of running out: "pyaz khatam" is one change, add onion. "chai aur tel khatam ho gaya" is two, add tea and add oil.
 Watch out: in "dahi daal do" the word "daal" means put, not dal, and "do" is part of the verb, not two. So it is one change: add curd. But "daal do kilo kar do" means set dal to 2 kg. "do" is two only right before a unit or a product.
 

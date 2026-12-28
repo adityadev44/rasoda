@@ -10,8 +10,8 @@ import { RashiLive } from "./RashiLive";
 const HOME = "both-screens";
 
 export function BothLive({ today }: { today: string }) {
-  const [reply, setReply] = useState<ToCook | null>(null);
+  const [replies, setReplies] = useState<ToCook[]>([]);
   const [incoming, setIncoming] = useState<ToOwner | null>(null);
-  const fromOwner = useCallback((t: Told) => setReply({ type: t.type, ids: t.ids, gone: t.gone }), []);
-  return <BothFrame owner={<KokilabenLive today={today} code={HOME} notify={fromOwner} incoming={incoming} />} cook={<RashiLive code={HOME} sent notify={setIncoming} reply={reply} />} />;
+  const fromOwner = useCallback((t: Told) => setReplies((all) => [...all, { type: t.type, ids: t.ids, gone: t.gone }]), []);
+  return <BothFrame owner={<KokilabenLive today={today} code={HOME} notify={fromOwner} incoming={incoming} />} cook={<RashiLive code={HOME} sent notify={setIncoming} replies={replies} />} />;
 }

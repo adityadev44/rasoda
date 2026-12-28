@@ -9,6 +9,7 @@ Every grocery app assumes one person notices, orders and pays. In many Indian ho
 It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart, one-tap checkout and delivery in minutes.
 - **Rashi, the cook,** taps one big button and says what is finished. She sees pictures and hears her list back. She never has to read or type.
 - **Kokilaben, the owner,** gets a finished cart. She taps Order, or changes it by saying "Paneer hata do, dahi daal do".
+- **Both see the same list.** What Kokilaben changes shows on Rashi's phone. Rashi can take back a mistake by saying "shimla mirch hata do", until it is ordered. After that she hears that it's too late.
 - Rashi's phone then says what really happened: coming, coming without the paneer, not now, or cancelled.
 - For something she orders often, Kokilaben can say yes once. After that it is sent without asking, within limits, with Undo.
 
@@ -20,7 +21,7 @@ It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart,
 | [`/cook`](https://rasoda-olive.vercel.app/cook) | Rashi's phone |
 | [`/?note=cashews`](https://rasoda-olive.vercel.app/?note=cashews) | A note that says someone already agreed. The app still asks |
 
-**On two phones:** open the link on yours. Tap Menu, then "Add Rashi's phone", and send her the link it makes. Her link can only send lists. It can't see orders or place one, and you can replace it at any time.
+**On two phones:** open the link on yours. Tap Menu, then "Add Rashi's phone", and send her the link it makes. Her link sends lists and shows the list as it is now, with no prices. It can't place an order or see past ones, and you can replace it at any time.
 
 ## The idea behind it
 Shopping apps grew by making customers do the work: notice, search, type, choose, pay. AI lets the app take that work back. Rasoda does it where it matters most, between the person who knows what's needed and the person who pays.

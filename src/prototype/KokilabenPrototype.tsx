@@ -191,6 +191,7 @@ export class KokilabenPrototype extends Component<any> {
       storeMicStyle:`flex:none;width:50px;height:50px;border:0;border-radius:14px;background:${blue};display:grid;place-items:center;cursor:pointer`,
       storeMicText: s.listening?'Listening. Tap when you finish.':s.heard?'You said “'+s.heard+'”':'Or tap the mic and say what you need: “'+this.phrase()+'”',
       products: found.map(id=>{ const n=has(id); return {n:P[id].n,pk:P[id].pk,price:rs(P[id].pr),art:P[id].art,add:()=>this.add(id),
+        count:n, less:()=>this.change(id,n-1,'You changed this'), more:()=>this.change(id,n+1,'You changed this'), full:n>=10,
         addText:n?n+' in cart':'Add', addLabel:n?`${P[id].n}, ${n} in cart. Add one more`:`Add ${P[id].n}`,
         addStyle:`min-height:44px;min-width:64px;padding:0 10px;border-radius:12px;font:inherit;font-size:${n?14:16}px;font-weight:700;white-space:nowrap;cursor:pointer;border:1.5px solid ${blue};background:${n?blue:'#fff'};color:${n?'#fff':blue}`}; })
     };
