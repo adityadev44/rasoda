@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { P } from "./catalogue";
 import type { Change } from "./changes";
+import { sells } from "./names";
 import { known, most } from "./products";
 
 /** Is she talking about cooking something? Only then is the AI asked for a recipe. */
@@ -21,38 +22,40 @@ export const FOOD = Object.keys(P).filter((id) => !NOT_FOOD.has(id));
 export const Recipe = z.object({ dishes: z.array(z.object({
   name: z.string().max(60), count: z.number().nullable().catch(null), of: z.enum(["people", "pieces"]).nullable().catch(null),
   items: z.array(z.object({ productId: z.string(), amount: z.number().catch(0), unit: z.enum(["g", "ml", "piece"]).catch("g"), main: z.boolean().catch(false) })).max(30),
-  notSold: z.array(z.string().max(40)).max(10).catch([]),
+  /** Its main ingredient, if the store doesn't have it: "chicken" for chicken curry. */
+  lacks: z.string().max(40).nullable().catch(null),
 })).max(4) });
 export type Recipe = z.infer<typeof Recipe>;
 
 /** Used by the spoon, and already in most kitchens. */
 const BASICS = new Set("salt sugar oil mustardoil ghee turmeric redchilli dhaniapowder cumin mustardseeds garammasala pepper cardamom cloves cinnamon ajwain".split(" "));
 /** A pack this dear is not bought for a few spoons of it. */
-const DEAR = 150, LITTLE = 0.2, PER_PERSON = 300;
+const DEAR = 100, LITTLE = 0.2, PER_PERSON = 300; // Nobody eats more than 300 g of one thing, whatever the AI says.
 /** "paneer butter masala, 6 people", "4 roti". Letters and spaces only, because the AI wrote it. */
 function label(d: Recipe["dishes"][number]) {
   const name = d.name.replace(/[^\p{L}\p{M} ]/gu, "").replace(/\s+/g, " ").trim().slice(0, 32), n = d.count && d.count > 0 && d.count <= 100 ? Math.round(d.count) : 0;
   return !n || !d.of ? name : d.of === "people" ? `${name}, ${n} ${n === 1 ? "person" : "people"}` : `${n} ${name}`;
 }
 
-/** Whole packs to buy, things to check at home, and what the store doesn't have. */
-export function shopping(recipe: Recipe): Change[] {
+/** The AI gives what one person, or one roti, needs. Everything after that is a sum. `people` is the number she said. Whole packs to buy, things to check at home, and what the store doesn't have. */
+export function shopping(recipe: Recipe, people: number | null = null, home: string[] = []): Change[] {
   const need = new Map<string, { part: number; main: boolean; dishes: string[] }>(), missing = new Set<string>();
-  for (const d of recipe.dishes) {
-    const name = label(d), eaters = d.of === "people" && d.count ? Math.min(Math.max(d.count, 1), 50) : 4;
+  for (const dish of recipe.dishes) {
+    const d = people && dish.of !== "pieces" ? { ...dish, count: people, of: "people" as const } : { ...dish, count: dish.count && dish.count > 0 ? dish.count : 4, of: dish.of ?? ("people" as const) };
+    const name = label(d), times = Math.min(d.count!, 50), cap = d.of === "pieces" ? 100 : PER_PERSON;
     if (!name) continue;
     for (const item of d.items) {
       const id = item.productId;
-      if (!known(id) || NOT_FOOD.has(id) || !(item.amount > 0)) continue;
+      if (!known(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0)) continue;
       const whole = P[id].ut === "pieces" || P[id].ut === "piece";
       // How much of one pack is used. A measure that doesn't fit the pack, such as 4 pieces of onion, is one pack.
-      const packs = whole === (item.unit === "piece") ? item.amount / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)) : 1;
-      // Nobody eats more than this of one thing, whatever the AI says.
-      const most = whole ? eaters : Math.max(1, (eaters * PER_PERSON) / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)));
+      const packs = whole === (item.unit === "piece") ? (Math.min(item.amount, whole ? 1 : cap) * times) / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)) : 1;
       const had = need.get(id) ?? { part: 0, main: false, dishes: [] };
-      need.set(id, { part: had.part + Math.min(packs, most), main: had.main || item.main, dishes: had.dishes.includes(name) ? had.dishes : [...had.dishes, name] });
+      need.set(id, { part: had.part + packs, main: had.main || item.main, dishes: had.dishes.includes(name) ? had.dishes : [...had.dishes, name] });
     }
-    d.notSold.map((w) => w.replace(/[^\p{L}\p{M} ]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean).slice(0, 2).forEach((w) => missing.add(w));
+    const lacks = (d.lacks ?? "").replace(/[^\p{L}\p{M} ]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    // Only believed if the dish is named after it, because the AI likes to invent these.
+    if (lacks && !sells(lacks) && d.name.toLowerCase().includes(lacks)) missing.add(lacks);
   }
   const bought = [...need].map(([productId, n]): Change => {
     const check = n.part <= LITTLE && (BASICS.has(productId) || (!n.main && P[productId].pr >= DEAR));
@@ -62,6 +65,6 @@ export function shopping(recipe: Recipe): Change[] {
 }
 
 /** The dish, and anything else she asked for in the same breath: "lauki ki sabzi banani hai, aur doodh khatam". */
-export function withDish(plain: Change[], dish: Change[]): Change[] {
-  return dish.length ? [...dish, ...plain.filter((c) => c.productId && !dish.some((d) => d.productId === c.productId))] : plain;
+export function withDish(plain: Change[], dish: Change[], home: string[] = []): Change[] {
+  return dish.length ? [...dish, ...plain.filter((c) => c.productId && !home.includes(c.productId) && !dish.some((d) => d.productId === c.productId))] : plain;
 }

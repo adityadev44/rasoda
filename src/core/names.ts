@@ -63,11 +63,16 @@ export function named(id: string, heard: string, text: string) {
 /** The product these words name in full, letter for letter. "दाल" is dal, "chana dal" is nothing we have. */
 const exactly = (heard: string) => { const words = split(heard).join(" "); return Object.keys(NAMES).find((id) => NAMES[id].some((n) => n.join(" ") === words)) ?? null; };
 
+const AT_HOME = /ghar (?:pe|par|mein|me|pr)(?: (?!nah|khat|khal|nai)\S+)? (?:hai|hain|he|h|pada|rakha)|(?:already|i|we) have|mere paas hai|hamare paas hai|घर (?:पे|पर|में)(?: (?!नह|ख)[^ ]+)? (?:है|हैं|पड़ा|रखा)|(?:मेरे|हमारे) पास है/i;
+/** What she says is at home: "aloo ghar pe hai" is potatoes. */
+export const atHome = (text: string) => text.split(JOINS).filter((p) => AT_HOME.test(p)).flatMap((p) => things(split(p)).flatMap((t) => (t.id ? [t.id] : [])));
+/** Is this word for something the store does sell? */
+export const sells = (word: string) => things(split(word)).some((t) => t.id);
 /** "Kheer banana hai" is "to make kheer", not bananas. */
-const MAKE = /(?:^|\s)(?:banana|banaana|banani|banaani|banane|बनाना|बनानी|बनाने)\s+(?:hai|hain|he|h|tha|thi|hoga|hogi|ke|ka|ki|है|हैं|था|थी|होगा|होगी|के|का|की)(?=$|[\s.,!?।])/gi;
+export const MAKE = /(?:^|\s)(?:banana|banaana|banani|banaani|banane|बनाना|बनानी|बनाने)\s+(?:hai|hain|he|h|tha|thi|hoga|hogi|ke|ka|ki|है|हैं|था|थी|होगा|होगी|के|का|की)(?=$|[\s.,!?।])/gi;
 
 /** How many people were said, wherever it was said: "chhe nahi, sirf 4 log hain" is 4. */
-function headcount(text: string) {
+export function headcount(text: string) {
   const all = split(text), at = all.findLastIndex((w) => PEOPLE.has(w)), n = at > 0 ? all[at - 1] : "";
   return /^\d+$/.test(n) ? Number(n) : Object.hasOwn(NUMBERS, n) ? NUMBERS[n] : null;
 }

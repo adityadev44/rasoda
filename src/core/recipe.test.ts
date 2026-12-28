@@ -2,13 +2,12 @@ import { describe as group, expect, test } from "vitest";
 import { applyChanges } from "./cart";
 import type { Change } from "./changes";
 import { cookNext, cookStart } from "./cook";
+import { atHome } from "./names";
 import { fresh, live, next, phrase, type Event } from "./home";
 import { asksForDish, shopping, withDish, type Recipe } from "./recipe";
 
-const PBM: Recipe = { dishes: [{ name: "paneer butter masala", count: 6, of: "people", notSold: ["cream"], items: [
-  { productId: "paneer", amount: 600, unit: "g", main: true }, { productId: "butter", amount: 60, unit: "g", main: true }, { productId: "tomato", amount: 600, unit: "g", main: true }, { productId: "onion", amount: 300, unit: "g", main: false },
-  { productId: "ginger", amount: 20, unit: "g", main: false }, { productId: "cashew", amount: 50, unit: "g", main: false }, { productId: "oil", amount: 40, unit: "ml", main: false }, { productId: "garammasala", amount: 5, unit: "g", main: false },
-] }] };
+const item = (productId: string, amount: number, main = false, unit: "g" | "ml" | "piece" = "g") => ({ productId, amount, unit, main });
+const PBM: Recipe = { dishes: [{ name: "fish paneer butter masala", count: 6, of: "people", lacks: "Fish!", items: [item("paneer", 100, true), item("butter", 10, true), item("tomato", 100, true), item("onion", 50), item("ginger", 3), item("cashew", 8), item("oil", 7, false, "ml"), item("garammasala", 1)] }] };
 const add = (productId: string, more = {}): Change => ({ action: "add", productId, heard: productId, amount: null, unit: null, people: null, ...more });
 const said = (text: string, changes: Change[]): Event => ({ type: "understood", text, changes, how: "ai", heardBy: "", model: "", costPaise: 0 });
 
@@ -21,17 +20,26 @@ group("a dish", () => {
     const got = shopping(PBM);
     expect(got.filter((c) => c.productId && !c.check).map((c) => [c.productId, c.amount])).toEqual([["paneer", 3], ["butter", 1], ["tomato", 2], ["onion", 1], ["ginger", 1]]);
     expect(got.filter((c) => c.check).map((c) => c.productId)).toEqual(["cashew", "oil", "garammasala"]);
-    expect(got.at(-1)).toMatchObject({ productId: null, heard: "cream" });
-    expect(got[0].dish).toBe("paneer butter masala, 6 people");
+    expect(got.at(-1)).toMatchObject({ productId: null, heard: "fish" });
+    expect(got[0].dish).toBe("fish paneer butter masala, 6 people");
   });
   test("adds up two dishes, and a wild amount is held down", () => {
     const two = shopping({ dishes: [
-      { name: "lauki ki sabzi", count: 4, of: "people", notSold: [], items: [{ productId: "lauki", amount: 1, unit: "piece", main: true }, { productId: "onion", amount: 600, unit: "g", main: false }] },
-      { name: "roti", count: 4, of: "pieces", notSold: ["water!"], items: [{ productId: "atta", amount: 120, unit: "g", main: true }, { productId: "onion", amount: 600, unit: "g", main: false }, { productId: "soap", amount: 1, unit: "piece", main: true }, { productId: "gold", amount: 5, unit: "g", main: true }] },
+      { name: "lauki ki sabzi", count: 4, of: "people", lacks: "chicken", items: [item("lauki", 0.25, true, "piece"), item("onion", 150)] },
+      { name: "roti", count: 4, of: "pieces", lacks: "water", items: [item("atta", 30, true), item("onion", 150), item("soap", 1, true, "piece"), item("gold", 5, true)] },
     ] });
-    expect(two.filter((c) => c.productId).map((c) => [c.productId, c.amount, c.dish])).toEqual([["lauki", 1, "lauki ki sabzi, 4 people"], ["onion", 2, "lauki ki sabzi, 4 people and 4 roti"], ["atta", 1, "4 roti"]]);
-    const wild = shopping({ dishes: [{ name: "dal", count: 2, of: "people", notSold: [], items: [{ productId: "dal", amount: 90000, unit: "g", main: true }, { productId: "onion", amount: 8, unit: "piece", main: false }, { productId: "salt", amount: -4, unit: "g", main: false }] }] });
+    expect(two.map((c) => [c.productId, c.amount, c.dish])).toEqual([["lauki", 1, "lauki ki sabzi, 4 people"], ["onion", 1, "lauki ki sabzi, 4 people and 4 roti"], ["atta", 1, "4 roti"]]);
+    const wild = shopping({ dishes: [{ name: "dal", count: 2, of: "people", lacks: null, items: [item("dal", 90000, true), item("onion", 8, false, "piece"), item("salt", -4)] }] });
     expect(wild.map((c) => [c.productId, c.amount])).toEqual([["dal", 1], ["onion", 1]]);
+  });
+  test("believes the number she said, and what she has at home", () => {
+    const kheer: Recipe = { dishes: [{ name: "kheer", count: 1, of: "people", lacks: null, items: [item("milk", 200, true, "ml"), item("rice", 15, true), item("sugar", 25)] }] };
+    expect(shopping(kheer, 10, ["rice"]).map((c) => [c.productId, c.amount, c.check, c.dish])).toEqual([["milk", 2, undefined, "kheer, 10 people"], ["sugar", 1, undefined, "kheer, 10 people"]]);
+    expect(atHome("aloo paratha banana hai 3 log, aloo ghar pe hai")).toEqual(["potato"]);
+    expect(atHome("घर पर प्याज है, और दूध चाहिए")).toEqual(["onion"]);
+    expect(atHome("प्याज घर पर है, और दूध चाहिए")).toEqual(["onion"]);
+    for (const no of ["aloo ghar pe nahi hai", "आलू घर पर नहीं है", "aloo khatam"]) expect(atHome(no)).toEqual([]);
+    expect(withDish([add("potato"), add("milk")], shopping(kheer), ["potato"]).some((c) => c.productId === "potato")).toBe(false);
   });
   test("keeps what else was asked for, once", () => {
     expect(withDish([add("milk"), add("paneer"), add("oil"), { ...add(""), productId: null, heard: "masala" }], shopping(PBM)).filter((c) => c.productId === "milk" || c.productId === "paneer" || c.heard === "masala").map((c) => [c.productId, c.amount])).toEqual([["paneer", 3], ["milk", null]]);
@@ -44,14 +52,14 @@ group("a dish", () => {
   });
   test("on Kokilaben's phone: why each thing is there, and what to check", () => {
     const s = next(fresh("2026-12-28"), said("paneer butter masala banana hai, chhe log", shopping(PBM)));
-    expect(live(s).find((l) => l.productId === "tomato")).toMatchObject({ packs: 2, reason: "For paneer butter masala, 6 people" });
-    expect(s.msg).toBe("We don't have cream yet. Check you have cashews, sunflower oil and garam masala. If not, say");
+    expect(live(s).find((l) => l.productId === "tomato")).toMatchObject({ packs: 2, reason: "For fish paneer butter masala, 6 people" });
+    expect(s.msg).toBe("We don't have fish yet. Check you have cashews, sunflower oil and garam masala. If not, say");
     expect(phrase(s)).toBe("Cashews, Sunflower oil aur Garam masala daal do");
-    expect(s.said[0].understood).toBe("paneer butter masala, 6 people: paneer, butter, tomatoes, onions and ginger");
+    expect(s.said[0].understood).toBe("fish paneer butter masala, 6 people: paneer, butter, tomatoes, onions and ginger");
     expect(next(s, { type: "msgSettled" }).check).toEqual([]);
   });
   test("on Rashi's phone: the list, what to look for, and longer to hear it", () => {
     const s = cookNext(cookStart(), { type: "heard", said: { text: "paneer butter masala banana hai", changes: shopping(PBM), source: "ai", model: "", heardBy: "", costPaise: 0 } });
-    expect([s.step, s.ids.length, s.missing, s.check, s.left, s.total]).toEqual(["check", 5, ["cream"], ["cashew", "oil", "garammasala"], 10, 10]);
+    expect([s.step, s.ids.length, s.missing, s.check, s.left, s.total]).toEqual(["check", 5, ["fish"], ["cashew", "oil", "garammasala"], 10, 10]);
   });
 });
