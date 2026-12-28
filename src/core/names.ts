@@ -100,9 +100,14 @@ export function checkNames(answer: Change[], said: string, inCart: string[] = []
     // If only a number of people was said, that is the size. The AI may lose it, or turn it into four packs.
     const rule = byRule.find((r) => r.productId === productId && r.people && !r.amount);
     const people = productId && rule && c.action !== "remove";
-    return people ? { ...c, productId, amount: null, unit: null, people: rule.people } : { ...c, productId };
+    if (people) return { ...c, productId, amount: null, unit: null, people: rule.people };
+    // "Do kilo kaju": the AI may keep the two and lose the kilo. The words say which it was.
+    const said = productId && c.action !== "remove" && c.amount && (!c.unit || c.unit === "pack") ? byRule.find((r) => r.productId === productId && r.amount && r.unit && r.unit !== "pack") : undefined;
+    return said ? { ...c, productId, amount: said.amount, unit: said.unit } : { ...c, productId };
   });
-  const own = onlyTheirs(checked, text);
+  // The AI may give one thing twice. If we already have it, "do kilo kaju" isn't also something we don't sell.
+  const have = new Set(checked.map((c) => c.productId)), once = checked.filter((c) => c.productId || !things(split(c.heard)).some((t) => t.id && !t.off && have.has(t.id)));
+  const own = onlyTheirs(once, text);
   return [...own, ...askedFor(text, own)];
 }
 

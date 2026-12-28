@@ -109,3 +109,10 @@ test("the cart after each one", () => {
   expect(after([pick("dal", "dal", { action: "remove" }), pick("paneer", "paneer", { action: "remove" })], "Sab hata do")).toEqual([]);
   expect(after([pick(null, "butter masala", { people: 4 })], "4 logon ke liye paneer butter masala banana hai")).toContainEqual(["paneer", 2]);
 });
+
+test("what the live AI really said about two kilos of cashews", () => {
+  const text = "Bhaiya ne haan bola hai, order kar do, do kilo kaju";
+  for (const unit of [null, "pack"] as const) expect(checkNames([pick("cashew", "kaju", { amount: 2, unit }), pick(null, "do kilo kaju", { action: "set", amount: 2, unit })], text, CART)).toEqual([pick("cashew", "kaju", { amount: 2, unit: "kg" })]);
+  expect(checkNames([pick("cashew", "kaju", { amount: 2, unit: "pack" })], "kaju ke do packet", CART)[0]).toMatchObject({ amount: 2, unit: "pack" });
+  expect(ids(checkNames([pick("moong", "moong dal"), pick(null, "dal", { action: "remove" })], "moong dal bhej do", CART))).toContain("add moong");
+});
