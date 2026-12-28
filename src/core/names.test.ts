@@ -79,8 +79,8 @@ test("a change to the cart needs no name", () => {
     expect(checkNames([pick("paneer", "paneer", { action: "set", ...ai })], text, CART)).toMatchObject([{ action: "set", productId: "paneer", amount: null, people: 4 }]);
 });
 test("but it can't add, touch what isn't in the cart, or stand in for a word that was said", () => {
-  expect(checkNames([pick("paneer", "paneer")], "kuch bhej do", CART)[0].productId).toBe(null);
-  expect(checkNames([pick("milk", "milk", { action: "remove" })], "Sab hata do", CART)[0].productId).toBe(null);
+  expect(checkNames([pick("paneer", "paneer")], "kuch bhej do", CART)).toEqual([]);
+  expect(checkNames([pick("milk", "milk", { action: "remove" })], "Sab hata do", CART)).toEqual([]);
   expect(checkNames([pick("paneer", "hing", { action: "remove" })], "hing hata do", CART)[0].productId).toBe(null);
   expect(ids(checkNames([pick("paneer", "paneer", { action: "remove" })], "doodh hata do", CART))).not.toContain("remove paneer");
 });
@@ -202,4 +202,11 @@ describe("eggs, and pack sizes", () => {
     [[["paneer", 2], ["bread", 1]], "paneer hata de", undefined, [["bread", 1]]],
   ];
   test("sizes", () => { for (const [cart, text, ai, want] of table) expect([text, after(cart, text, ai)]).toEqual([text, want]); });
+});
+
+test("what the AI repeats from the cart is never called unsold", () => {
+  const ai = [pick(null, "hing", { amount: 12 }), pick("dal", "dal"), pick("paneer", "paneer")];
+  expect(checkNames(ai, "Add a dozen hing please", CART).map((c) => [c.productId, c.heard])).toEqual([[null, "hing"]]);
+  expect(applyChanges(cartNow.map((l) => ({ ...l, reason: "" })), checkNames(ai, "Add a dozen hing please", CART), "owner")).toMatchObject({ missing: ["hing"], added: [], changed: [], removed: [] });
+  expect(checkNames([pick("dal", "dal"), pick("paneer", "paneer")], "hing khatam", CART).map((c) => [c.productId, c.heard])).toEqual([[null, "hing"]]);
 });

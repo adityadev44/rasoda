@@ -113,7 +113,9 @@ export function checkNames(answer: Change[], said: string, inCart: string[] = []
     return said ? { ...c, productId, amount: said.amount, unit: said.unit } : { ...c, productId };
   });
   // The AI may give one thing twice. If we already have it, "do kilo kaju" isn't also something we don't sell.
-  const have = new Set(checked.map((c) => c.productId)), once = checked.filter((c) => c.productId || !things(split(c.heard)).some((t) => t.id && !t.off && have.has(t.id))).filter((c) => c.productId || !aTime(c.heard));
+  const have = new Set(checked.map((c) => c.productId)), once = checked.filter((c) => c.productId || !things(split(c.heard)).some((t) => t.id && !t.off && have.has(t.id))).filter((c) => c.productId || !aTime(c.heard))
+    // The AI sometimes repeats what is in the cart. She didn't say it, and we do sell it, so it is never "We don't have dal".
+    .filter((c) => c.productId || !exactly(c.heard));
   const own = onlyTheirs(once, text);
   return [...own, ...askedFor(text, own).filter((c) => !aTime(c.heard))];
 }
