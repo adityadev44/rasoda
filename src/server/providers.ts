@@ -101,7 +101,7 @@ export async function hear(p: Provider, audio: Blob, seconds: number) {
 
 /* ---- understanding ---- */
 /** Product ids, names and words for them. Never prices or stock. */
-export const PROMPT = `You turn what someone said to a grocery app into a list of changes. The words may be Hindi, English or both, in Roman or Devanagari letters.
+export const PROMPT = `You turn what someone said to a grocery app into a list of changes. The words may be Hindi, English, a mix, or any other Indian language, in any script.
 
 Products (id: name, words for it):
 ${Object.keys(P).map((id) => `${id}: ${P[id].n}, ${MORE[id].aliases.join(", ")}`).join("\n")}
@@ -109,7 +109,10 @@ ${Object.keys(P).map((id) => `${id}: ${P[id].n}, ${MORE[id].aliases.join(", ")}`
 For each item mentioned give one change, also for food or household items that are not in the list above:
 - action: "add" for asked for or needed ("chahiye", "daal do"). An item that has run out must be bought, so it is always "add", never "remove" ("khatam", "khatam ho gaya", "nahi bacha", "finished"). "remove" only for an order to take it off ("hata do", "nahi chahiye", "mat mangao"). "set" for changing to an amount ("do kilo kar do").
 - productId: an id from the list. "not_sold" if the item is not in the list, or if the word is unclear. Never leave such an item out: she must be told it isn't sold. Never pick the nearest one. Each dal is its own product: only toor, arhar or plain "dal" is dal.
-- heard: the item's name exactly as said, nothing else.
+- heard: the item's name exactly as said, in the same script, nothing else.
+- english: the plain English name of what was said, even if it is not in the list: "eggs" for ande, "milk" for பால், "onion" for कांदे. Translate the word itself. Never change it to fit the list. For an item in the list, use the list's name.
+- If no item is named but the words are about cartNow, give one change for each cart item meant, with its list name as heard. "sab hata do" removes every item. "sirf 4 log hain" sets the item that depends on people, with people 4.
+- "banana hai", "banani hai" and "बनाना है" mean "to make", not bananas. For a dish, give only the products in the list that its name contains, and never the dish itself.
 - amount and unit: only if a number was said for that item. Otherwise null. Don't work out amounts. A number without a unit has unit null. "aadha" is 0.5, "dedh" 1.5, "dhai" 2.5.
 - people: how many people, only on items the count was said for, such as "paneer bhi, chhe log hain". Otherwise null.
 
@@ -123,12 +126,12 @@ const nullable = (type: string) => ({ anyOf: [{ type }, { type: "null" }] });
 const SCHEMA = {
   type: "object", additionalProperties: false, required: ["changes"],
   properties: { changes: { type: "array", items: {
-    type: "object", additionalProperties: false, required: ["action", "productId", "heard", "amount", "unit", "people"],
+    type: "object", additionalProperties: false, required: ["action", "heard", "english", "productId", "amount", "unit", "people"],
     properties: {
       action: { type: "string", enum: ["add", "remove", "set"] },
       // A word to pick, because the AI tended to skip an item when its only choice was null. Code reads any unknown id as null.
       productId: { type: "string", enum: [...Object.keys(P), "not_sold"] },
-      heard: { type: "string" }, amount: nullable("number"),
+      heard: { type: "string" }, english: { type: "string" }, amount: nullable("number"),
       unit: { anyOf: [{ type: "string", enum: ["pack", "piece", "g", "kg", "ml", "l"] }, { type: "null" }] },
       people: nullable("number"),
     },
@@ -166,7 +169,7 @@ export async function understand(p: Provider, text: string, cart: Cart, from: "o
   }
   const { changes } = Interpretation.parse(JSON.parse(answer ?? ""));
   const u = data.usage ?? {};
-  return { changes: checkNames(changes, text), model: p.model, costPaise: textCost(p.model, u.prompt_tokens ?? u.input_tokens ?? 0, u.completion_tokens ?? u.output_tokens ?? 0) };
+  return { changes: checkNames(changes, text, cart.map((l) => l.productId)), model: p.model, costPaise: textCost(p.model, u.prompt_tokens ?? u.input_tokens ?? 0, u.completion_tokens ?? u.output_tokens ?? 0) };
 }
 
 /* ---- speaking ---- */

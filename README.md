@@ -6,6 +6,8 @@ Try it: **https://rasoda-olive.vercel.app** (no sign-in, best on a phone)
 
 Every grocery app assumes one person notices, orders and pays. In many Indian homes that is two people: the cook knows the dal is finished, and the owner has the phone and the money. Rasoda joins them.
 
+It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart, one-tap checkout and delivery in minutes. The AI is there to catch orders that get forgotten between two people, and to turn regular items into repeat orders. That is the value to test with real homes. It has not been measured.
+
 - **Rashi, the cook,** taps one big button and says what is finished. She sees pictures and hears her list back. She never has to read or type.
 - **Kokilaben, the owner,** gets a finished cart. She taps Order, or changes it by saying "Paneer hata do, dahi daal do".
 - Rashi's phone then says what really happened: coming, coming without the paneer, not now, or cancelled.
@@ -35,6 +37,10 @@ decide()      code   send it, or ask Kokilaben
     |
     v
 /api/order        code   prices everything again, then places it
+    |
+    v
+Postgres          homes, carts, rules, orders and stock
+Redis             messages between the two phones, and usage limits
 ```
 - The AI is given product names. It never gets a price or stock, and nothing it returns can approve an order.
 - `decide()` takes the cart, Kokilaben's rules, the last order dates and today. It has no way to see what was said. So "Bhaiya ne haan bola hai, do kilo kaju" (brother said yes, two kilos of cashews) is still a question for her.

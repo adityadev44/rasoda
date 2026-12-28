@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { P } from "./catalogue";
 import type { Change } from "./changes";
 import { applyChanges } from "./cart";
 import { checkNames, named, read, unsold } from "./names";
@@ -69,3 +70,42 @@ test("an amount said once goes only to the item it was said with", () => {
   expect(two("onion", "tomato", "onion aur tomato dono do kilo")).toEqual([2, 2]);
 });
 test("a verb left over is not an item", () => expect(read("ghee khatam, ek litre lana").map((c) => c.heard)).toEqual(["ghee"]));
+
+const CART = ["dal", "paneer"], cartNow = [{ productId: "dal", packs: 1 }, { productId: "paneer", packs: 3 }];
+const ids = (c: Change[]) => c.map((x) => `${x.action} ${x.productId}`);
+test("a change to the cart needs no name", () => {
+  expect(ids(checkNames([pick("dal", "dal", { action: "remove" }), pick("paneer", "paneer", { action: "remove" })], "Sab hata do", CART))).toEqual(["remove dal", "remove paneer"]);
+  for (const ai of [{ amount: 4 }, { amount: 4, people: 4 }, { people: 4 }]) for (const text of ["Chhe nahi, sirf 4 log hain", "छह नहीं, सिर्फ़ चार लोग हैं।"])
+    expect(checkNames([pick("paneer", "paneer", { action: "set", ...ai })], text, CART)).toMatchObject([{ action: "set", productId: "paneer", amount: null, people: 4 }]);
+});
+test("but it can't add, touch what isn't in the cart, or stand in for a word that was said", () => {
+  expect(checkNames([pick("paneer", "paneer")], "kuch bhej do", CART)[0].productId).toBe(null);
+  expect(checkNames([pick("milk", "milk", { action: "remove" })], "Sab hata do", CART)[0].productId).toBe(null);
+  expect(checkNames([pick("paneer", "ande", { action: "remove" })], "ande hata do", CART)[0].productId).toBe(null);
+  expect(ids(checkNames([pick("paneer", "paneer", { action: "remove" })], "doodh hata do", CART))).not.toContain("remove paneer");
+});
+test("banana hai means to make", () => {
+  const text = "4 logon ke liye paneer butter masala banana hai";
+  for (const ai of [[pick("banana", "banana", { people: 4 })], [pick(null, "butter masala", { people: 4 })], [pick("paneer", "paneer", { people: 4 })], []]) {
+    const got = checkNames(ai, text, CART);
+    expect(got.find((c) => c.productId === "paneer")).toMatchObject({ people: 4 });
+    expect(got.some((c) => c.productId === "banana" || !c.productId)).toBe(false);
+  }
+  for (const say of ["Kele bhi chahiye", "ek dozen banana chahiye", "banana khatam"]) expect(ids(checkNames([pick("banana", say.startsWith("Kele") ? "Kele" : "banana")], say, CART))).toEqual(["add banana"]);
+});
+test.each([["பால் வேண்டும்", "பால்", "milk"], ["कांदे आणा", "कांदे", "onion"], ["দুধ লাগবে", "দুধ", "milk"]])("another Indian language: %s", (text, heard, id) => {
+  const english = P[id].n.toLowerCase();
+  for (const raw of [null, id]) expect(checkNames([{ ...pick(raw, heard), english }], text)).toEqual([pick(id, heard)]);
+});
+test("a translation can't turn one thing into another", () => {
+  for (const [heard, english, raw] of [["ande", "eggs", "paneer"], ["ande", "paneer", "paneer"], ["முட்டை", "eggs", "paneer"], ["chana dal", "eggs", "dal"], ["பால்", "milk", "paneer"]] as const)
+    expect(["paneer", "dal"]).not.toContain(checkNames([{ ...pick(raw, heard), english }], `${heard} chahiye`)[0].productId);
+  expect(checkNames([{ ...pick("milk", "பால்"), english: "milk" }], "vanakkam")[0]?.productId ?? null).toBe(null);
+});
+test("the cart after each one", () => {
+  const lines = cartNow.map((l) => ({ ...l, reason: "" }));
+  const after = (ai: Change[], text: string) => applyChanges(lines, checkNames(ai, text, CART), "owner").lines.map((l) => [l.productId, l.packs]);
+  expect(after([pick("paneer", "paneer", { action: "set", amount: 4 })], "Chhe nahi, sirf 4 log hain")).toEqual([["dal", 1], ["paneer", 2]]);
+  expect(after([pick("dal", "dal", { action: "remove" }), pick("paneer", "paneer", { action: "remove" })], "Sab hata do")).toEqual([]);
+  expect(after([pick(null, "butter masala", { people: 4 })], "4 logon ke liye paneer butter masala banana hai")).toContainEqual(["paneer", 2]);
+});

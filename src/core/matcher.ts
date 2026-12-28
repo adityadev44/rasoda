@@ -25,7 +25,7 @@ unit("l", "l litre litres liter liters ltr लीटर लिटर"); unit("ml
 unit("piece", "piece pieces pcs पीस"); unit("dozen", "dozen darjan दर्जन");
 
 const words = (list: string) => list.split(",").map((p) => p.trim().split(" ").map(plain));
-const PEOPLE = new Set("log logo logon people persons person guests mehmaan mehman जन लोग लोगों मेहमान".split(" ").map(plain));
+export const PEOPLE = new Set("log logo logon people persons person guests mehmaan mehman जन लोग लोगों मेहमान".split(" ").map(plain));
 const HUNDRED = new Set("sau hundred सौ".split(" "));
 const JOIN = new Set("aur and phir और तथा".split(" ").map(plain));
 export const PUT = new Set("daal dal dhal dall दाल डाल".split(" ").map(plain));

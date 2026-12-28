@@ -1,7 +1,7 @@
 /* Checks what the AI said it heard against each product's own names. It never trusts the AI's pick alone. */
 import { P } from "./catalogue";
 import type { Change } from "./changes";
-import { NOT_A_NAME, NUMBERS, OTHER, PUT, UNITS, VERBS, match, plain } from "./matcher";
+import { NOT_A_NAME, NUMBERS, OTHER, PEOPLE, PUT, UNITS, VERBS, match, plain } from "./matcher";
 import { MORE } from "./products";
 import { NOT_THESE } from "./shelf";
 
@@ -32,7 +32,7 @@ function alike(a: string, b: string) {
 const ALL = [...Object.entries(NAMES).flatMap(([id, names]) => names.map((name) => ({ id, name }))), ...NOT_THESE.map((a) => ({ id: "", name: split(a) }))];
 /** Each thing named here, longest name first: "chana dal" is chana dal, not dal. An exact word beats a near one. */
 function things(all: string[]) {
-  const out: { id: string; words: string[] }[] = [];
+  const out: { id: string; words: string[]; off: number }[] = [];
   for (let i = 0; i < all.length; ) {
     let best: { id: string; size: number; off: number } | undefined;
     for (const { id, name } of ALL) {
@@ -41,7 +41,7 @@ function things(all: string[]) {
       const off = name.reduce((n, w, j) => n + (w === all[i + j] ? 0 : apart(all[i + j], w)), 0);
       if (!best || name.length > best.size || off < best.off) best = { id, size: name.length, off };
     }
-    if (best) out.push({ id: best.id, words: all.slice(i, i + best.size) });
+    if (best) out.push({ id: best.id, words: all.slice(i, i + best.size), off: best.off });
     i += best?.size ?? 1;
   }
   return out;
@@ -62,14 +62,41 @@ export function named(id: string, heard: string, text: string) {
 /** The product these words name in full, letter for letter. "दाल" is dal, "chana dal" is nothing we have. */
 const exactly = (heard: string) => { const words = split(heard).join(" "); return Object.keys(NAMES).find((id) => NAMES[id].some((n) => n.join(" ") === words)) ?? null; };
 
-/** Checks the AI's answer against the words, and fills in what it left out. */
-export function checkNames(changes: Change[], text: string): Change[] {
+/** "Kheer banana hai" is "to make kheer", not bananas. */
+const MAKE = /(?:^|\s)(?:banana|banaana|banani|banaani|banane|बनाना|बनानी|बनाने)\s+(?:hai|hain|he|h|tha|thi|hoga|hogi|ke|ka|ki|है|हैं|था|थी|होगा|होगी|के|का|की)(?=$|[\s.,!?।])/gi;
+
+/** How many people were said, wherever it was said: "chhe nahi, sirf 4 log hain" is 4. */
+function headcount(text: string) {
+  const all = split(text), at = all.findLastIndex((w) => PEOPLE.has(w)), n = at > 0 ? all[at - 1] : "";
+  return /^\d+$/.test(n) ? Number(n) : Object.hasOwn(NUMBERS, n) ? NUMBERS[n] : null;
+}
+
+/** Is it a word from another language that the AI can translate? Its English name must be a product's own name, and the word must really have been said. */
+function translated(c: Change, text: string) {
+  const words = split(c.heard), said = split(text), id = c.english ? exactly(c.english) : null;
+  if (!id || !words.length || !words.every((w) => said.includes(w)) || (c.productId && c.productId !== id)) return null;
+  // Hindi and English words we know to be something else stay something else.
+  return words.some((w) => OTHER.has(w) || NOT_A_NAME(w)) || things(words).some((t) => !t.off) ? null : id;
+}
+
+/** Checks the AI's answer against the words, and fills in what it left out. `inCart` is what is in the cart now. */
+export function checkNames(answer: Change[], said: string, inCart: string[] = []): Change[] {
+  const text = said.replace(MAKE, " "), making = text !== said;
   const byRule = match(text);
+  // A dish isn't sold, but what it names is: "paneer butter masala banana hai".
+  const changes = making ? [...things(split(text)).filter((t) => t.id).map((t): Change => answer.find((c) => c.productId === t.id) ?? { action: "add", productId: t.id, heard: t.words.join(" "), amount: null, unit: null, people: headcount(text) })] : answer;
   // Nothing at all from the AI: the keyword rules say what was asked.
   if (!changes.length) return read(text);
-  const checked = changes.map((c) => {
+  const checked = changes.map(({ english, ...c }) => {
+    // "Sab hata do", "sirf 4 log hain": no product is named, so the AI means what is already in the cart. It may change that, never add to it.
+    const meant = c.action !== "add" ? (exactly(c.heard) ?? (split(c.heard).length ? null : c.productId)) : null;
+    if (meant && inCart.includes(meant) && !things(split(text)).some((t) => !t.off && t.words.some((w) => !PUT.has(w)))) {
+      const people = c.action === "set" ? headcount(text) : null;
+      return people ? { ...c, productId: meant, amount: null, unit: null, people } : { ...c, productId: meant };
+    }
+
     // The words decide. A product's own name is that product, whatever the AI picked. Words that name nothing here are something the store doesn't have.
-    const ok = (id: string | null) => (id && named(id, c.heard, text) ? id : null), productId = ok(c.productId) ?? ok(exactly(c.heard));
+    const ok = (id: string | null) => (id && named(id, c.heard, text) ? id : null), productId = ok(c.productId) ?? ok(exactly(c.heard)) ?? translated({ ...c, english }, text);
     // If only a number of people was said, that is the size. The AI may lose it, or turn it into four packs.
     const rule = byRule.find((r) => r.productId === productId && r.people && !r.amount);
     const people = productId && rule && c.action !== "remove";
@@ -92,7 +119,7 @@ function onlyTheirs(changes: Change[], text: string): Change[] {
 }
 
 /** The keyword rules, and the items they can tell were asked for but the store doesn't have. */
-export function read(text: string): Change[] { const got = match(text); return [...got, ...askedFor(text, got)]; }
+export function read(said: string): Change[] { const text = said.replace(MAKE, " "), got = match(text); return [...got, ...askedFor(text, got)]; }
 
 /** Her own word for something the store doesn't have: "a dozen eggs please" is "eggs". Empty if no item is named. */
 export function unsold(heard: string) {

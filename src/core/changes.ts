@@ -8,6 +8,8 @@ export const Change = z.object({
   action: z.enum(["add", "remove", "set"]),
   productId: z.string().nullish().transform((id) => (id && known(id) ? id : null)),
   heard: z.string().max(300).catch(""),
+  /** What the AI says the word is in English. Only for checking a name. It never leaves the server. */
+  english: z.string().max(80).optional().catch(undefined),
   amount: size,
   unit: z.enum(["pack", "piece", "g", "kg", "ml", "l"]).nullable().catch(null),
   people: size,
