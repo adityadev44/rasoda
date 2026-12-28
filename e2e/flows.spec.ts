@@ -42,7 +42,7 @@ test("the date is today's in India", async ({ page }) => {
 test("search, add, remove", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("searchbox").fill("milk");
-  await expect(page.getByRole("button", { name: /^Add / })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Add / })).toHaveCount(2); // 1 L and 500 ml
   await tap(page, "Add Milk");
   await sees(page, "Order ₹521");
   await sees(page, "You added this");

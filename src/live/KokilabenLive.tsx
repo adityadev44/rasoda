@@ -2,7 +2,7 @@
 /* Kokilaben's screen, live. The look is KokilabenView, and every rule is in core/home.ts.
    This file only listens to taps, runs the clock, calls the server and hands the view its values. */
 import { useEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { P, cap, list, qty, rs } from "@/core/catalogue";
+import { P, cap, list, qty, rs, bigOf } from "@/core/catalogue";
 import { addDays, indiaDay, longDay } from "@/core/dates";
 import { MISSED, ONLY_ITEMS, WORKING, cartTotal, fresh, live, load, next, phrase, price, room, save, type Event, type Home, type Told } from "@/core/home";
 import type { ToOwner } from "@/core/messages";
@@ -317,11 +317,12 @@ export function KokilabenLive(props: OwnerProps) {
       storeMicStyle: `flex:none;width:50px;height:50px;border:0;border-radius:14px;background:${blue};display:grid;place-items:center;cursor:pointer`,
       storeMicText: v.msg && !v.listening ? (v.msg === MISSED || v.msg === ONLY_ITEMS || v.check.length ? `${v.msg} “${words}”` : v.msg) : v.listening ? "Listening. Tap when you finish." : v.heard ? "You said “" + v.heard + "”" : "Or tap the mic and say what you need: “" + words + "”",
       products: found.map((id) => {
+        const name = bigOf(id) === id ? P[id].n : `${P[id].n}, ${P[id].pk}`; // Two sizes of milk are two buttons, so each says which.
         const n = card ? (now.find((l) => l.productId === id)?.packs ?? 0) : 0, none = !n && room(v, id) < 1;
         return {
           n: P[id].n, pk: P[id].pk, price: rs(price(v, id)), art: P[id].art, add: () => { unlock(); go({ type: "add", id }); },
-          addText: none ? "Out of stock" : n ? n + " in cart" : "Add", addLabel: none ? `${P[id].n}, out of stock` : n ? `${P[id].n}, ${n} in cart. Add one more` : `Add ${P[id].n}`,
-          mark: !!P[id].mark, count: n, less: () => { unlock(); go({ type: "packs", id, packs: n - 1 }); }, more: () => { unlock(); go({ type: "packs", id, packs: n + 1 }); }, full: n >= room(v, id),
+          addText: none ? "Out of stock" : n ? n + " in cart" : "Add", addLabel: none ? `${P[id].n}, out of stock` : n ? `${P[id].n}, ${n} in cart. Add one more` : `Add ${name}`,
+          name, mark: !!P[id].mark, count: n, less: () => { unlock(); go({ type: "packs", id, packs: n - 1 }); }, more: () => { unlock(); go({ type: "packs", id, packs: n + 1 }); }, full: n >= room(v, id),
           addStyle: `min-height:44px;min-width:64px;padding:0 10px;border-radius:12px;font:inherit;font-size:${n || none ? 14 : 16}px;font-weight:700;white-space:nowrap;cursor:pointer;border:1.5px solid ${none ? "#C9CCD6" : blue};background:${n ? blue : "#fff"};color:${none ? "#565B6B" : n ? "#fff" : blue}`,
         };
       }),

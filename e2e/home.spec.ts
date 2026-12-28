@@ -138,13 +138,13 @@ test("stock runs out, and Undo puts it back", async ({ browser, request, baseURL
   const home = await homeOf(owner);
   const buy = (n: number, packs: number) => request.post(`${baseURL}/api/order`, { data: { id: `order-000${n}`, home, lines: [{ productId: "milk", packs }], expectedTotal: packs * 66 } });
   for (const n of [1, 2, 3, 4]) expect((await buy(n, 10)).status()).toBe(200);
-  await tap(owner, "Add Milk");
+  await tap(owner, /^Add Milk$/);
   await tap(owner, "Order ₹521");
   await sees(owner, "Milk is out of stock.");
   await sees(owner, "Order ₹455");
   expect((await request.delete(`${baseURL}/api/order`, { data: { home, id: "order-0004" } })).status()).toBe(200);
   await owner.reload();
-  await tap(owner, "Add Milk");
+  await tap(owner, /^Add Milk$/);
   await tap(owner, "Order ₹521");
   await sees(owner, "Dal, paneer and milk are on the way.");
 });

@@ -69,3 +69,21 @@ test("on /both her next list adds to the one on her screen", async ({ page }) =>
   await tap(page, again);
   await expect(button(page, "Order ₹455")).toBeVisible({ timeout: 12_000 });
 });
+
+test("two phones: a smaller pack of bread, and a dozen eggs", async ({ browser }) => {
+  const code = randomBytes(9).toString("hex"), size = { viewport: { width: 390, height: 844 } };
+  const cook = await (await browser.newContext(size)).newPage(), owner = await (await browser.newContext(size)).newPage();
+  await recogniser(cook, ["bread aur ek darjan ande", "यार ब्रेड का छोटा पैकेट कर दे"]);
+  await cook.goto(`/cook?h=${code}`);
+  await owner.goto(`/?h=${code}`);
+  await tap(cook, mic);
+  await sees(cook, SENT);
+  await sees(owner, /^Bread, 400 g/);
+  await sees(owner, /^Eggs, 12 pieces/);
+  await tap(cook, again);
+  await sees(cook, "200 g");
+  await sees(cook, SENT);
+  await sees(owner, /^Bread, 200 g/);
+  await expect(owner.getByText(/^Bread, 400 g/)).toHaveCount(0);
+  await expect(owner.getByText(/Rashi took off/)).toHaveCount(0);
+});
