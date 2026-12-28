@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { P, bigOf } from "../core/catalogue";
-import { CallError, PROMPT, firstOf, hear, pick, understand, voice, type Provider } from "./providers";
+import { CallError, PROMPT, RECIPE_PROMPT, firstOf, fromAI, hear, pick, understand, voice, type Provider } from "./providers";
 
 const S = { SARVAM_API_KEY: "s" }, C = { ANTHROPIC_API_KEY: "c" }, O = { OPENAI_API_KEY: "o" };
 const names = (list: Provider[]) => list.map((p) => p.model).join(" ");
@@ -21,6 +21,12 @@ test.each([
   expect(voice(env as Record<string, string>)).toEqual({ hear: h, speak: s });
 });
 
+test("toor dal goes by its full name in a recipe, so the AI can't slip from toor to tomato", () => {
+  expect(RECIPE_PROMPT).toContain("\ntoordal: ");
+  expect(RECIPE_PROMPT).not.toContain("\ndal: ");
+  const items = ["toordal", "tomato"].map((productId) => ({ productId, amount: 50, unit: "g" as const, main: true }));
+  expect(fromAI({ dishes: [{ name: "sambar", count: 4, of: "people", lacks: null, items }] }).dishes[0].items.map((i) => i.productId)).toEqual(["dal", "tomato"]);
+});
 test("the prompt has every product and no price or stock", () => {
   Object.keys(P).filter((id) => bigOf(id) === id).forEach((id) => expect(PROMPT).toContain(`${id}: `));
   expect(PROMPT).not.toContain("milksmall"); // Code picks the size.

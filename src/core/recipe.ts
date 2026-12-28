@@ -63,9 +63,11 @@ export function shopping(recipe: Recipe, people: number | null = null, home: str
     // Only believed if the dish is named after it, because the AI likes to invent these.
     const lacks = word && !sells(word) && d.name.toLowerCase().includes(word) ? word : "";
     if (lacks) missing.add(lacks);
+    const seen = new Set<string>(); // The AI sometimes names one thing twice in a dish. The first real amount counts.
     for (const item of d.items) {
       const id = item.productId;
-      if (!known(id) || !meant(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0) || (lacks && !GRAVY.has(id) && !BASICS.has(id))) continue;
+      if (!known(id) || !meant(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0) || seen.has(id) || (lacks && !GRAVY.has(id) && !BASICS.has(id))) continue;
+      seen.add(id);
       const whole = P[id].ut === "pieces" || P[id].ut === "piece";
       // How much of one pack is used. A measure that doesn't fit the pack, such as 4 pieces of onion, is one pack.
       const packs = whole === (item.unit === "piece") ? (Math.min(item.amount, mostFor(id, d.of === "pieces")) * times) / (P[id].u * (P[id].ut === "kg" || P[id].ut === "L" ? 1000 : 1)) : 1;

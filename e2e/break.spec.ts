@@ -105,7 +105,8 @@ for (const width of [320, 375, 390, 430, 768, 1280]) {
     await tap(page, "बोलिए"); await fits(page, "cook listening");
     await sees(page, "गलत है"); await fits(page, "cook checking");
     await expect(button(page, "गलत है")).toBeInViewport({ ratio: 0.99 });
-    await sees(page, "कोकिलाबेन को भेज दिया।"); await fits(page, "cook sent");
+    // Five things: she gets 10 seconds to check them, not 5.
+    await expect(page.getByText("कोकिलाबेन को भेज दिया।").first()).toBeVisible({ timeout: 20_000 }); await fits(page, "cook sent");
     await expect(button(page, "कुछ और बोलिए")).toBeInViewport({ ratio: 0.99 });
     await page.goto("/both"); await fits(page, "both");
     expect(errors).toEqual([]);

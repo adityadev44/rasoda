@@ -184,21 +184,24 @@ export async function understand(p: Provider, text: string, cart: Cart, from: "o
 }
 
 /* ---- a dish ---- */
+/** In a recipe, toor dal goes by its full name. The AI must answer with one of our ids, and as it starts to write "toor", an id "dal" would leave it only "tomato". */
+const TOOR = "toordal", toAI = (id: string) => (id === "dal" ? TOOR : id);
+export const fromAI = (r: Recipe): Recipe => ({ dishes: r.dishes.map((d) => ({ ...d, items: d.items.map((i) => (i.productId === TOOR ? { ...i, productId: "dal" } : i)) })) });
 /** Food ids and names, never prices or stock. The AI says how much the dish needs, and code decides what to buy. */
 export const RECIPE_PROMPT = `Someone in an Indian home says what they want to cook. List what each dish needs. The words may be in any Indian language or English, in any script, with false starts.
 
 The only products you may use (id: name):
-${FOOD.map((id) => `${id}: ${P[id].n}${P[id].ut === "pieces" || P[id].ut === "piece" ? " (counted in pieces)" : ""}`).join("\n")}
+${FOOD.map((id) => `${toAI(id)}: ${P[id].n}${P[id].ut === "pieces" || P[id].ut === "piece" ? " (counted in pieces)" : ""}`).join("\n")}
 
 For each dish they want to cook:
 - name: its usual name in English letters, lower case, such as "paneer butter masala", "lauki ki sabzi", "roti". Only dishes they named. "banana hai", "banani hai", "बनानी है" mean "to make", and are never a dish or a fruit.
 - count and of: "6 people" is count 6, of "people". "4 rotiyan" is count 4, of "pieces". If no number was said, count is 4, of "people".
-- items: every ingredient of an ordinary Indian home recipe that is in the list: the main things first, then onion, tomato, ginger, garlic, chillies, coriander, oil, salt and spices where the dish uses them. Don't add something only to replace what is missing, or only for show.
+- items: every ingredient of an ordinary Indian home recipe that is in the list: the main things first, then onion, tomato, ginger, garlic, chillies, coriander, oil, salt and spices where the dish uses them. Don't add something only to replace what is missing, or only for show. Each product once in a dish. Most dishes need 8 to 14 products, and none needs more than 18, so stop when the recipe is complete. For a dish that can take any vegetable, such as sambar or pulao, choose the 2 or 3 most usual. Never go through the list adding products.
 - amount: for ONE person, or for ONE piece if of is "pieces". Never the total. g for solids, ml for liquids, piece only for products counted in pieces, such as 0.25 of a lauki.
 - main: true only for what the dish is made of, such as paneer and butter in paneer butter masala, milk and rice in kheer, wheat flour in roti. Oil, salt, spices, nuts and garnish are never main.
 - lacks: the main ingredient the dish is named after, only if it is not in the list, such as "crab" for crab curry. Still give the other items. Otherwise null.
 
-Amounts for one person: paneer 80, vegetables for a sabzi 150 to 200, raw rice 75 as a meal and 15 in kheer, milk in kheer 200, raw dal 50, raw chickpeas or rajma 60, onion 50, tomato 60, butter 10, oil 10, sugar in a sweet 25, ginger 3, garlic 3, chillies 3, coriander 3, salt 3, each spice 1. One roti is 30 of wheat flour (atta), one puri 20 of atta, one paratha 50 of atta. Plain "dal" is toor dal, id dal.
+Amounts for one person: paneer 80, vegetables for a sabzi 150 to 200, raw rice 75 as a meal and 15 in kheer, milk in kheer 200, raw dal 50, raw chickpeas or rajma 60, onion 50, tomato 60, butter 10, oil 10, sugar in a sweet 25, ginger 3, garlic 3, chillies 3, coriander 3, salt 3, each spice 1. One roti is 30 of wheat flour (atta), one puri 20 of atta, one paratha 50 of atta. Plain "dal", dal tadka and sambar are toor dal, id ${TOOR}, with no other dal or chickpeas.
 
 Never add egg, chicken, mutton, fish or prawns unless they named it, or the dish is made of it, such as omelette.
 
@@ -209,9 +212,9 @@ const RECIPE_SCHEMA = {
     type: "object", additionalProperties: false, required: ["name", "count", "of", "items", "lacks"],
     properties: {
       name: { type: "string" }, count: nullable("number"), of: { type: "string", enum: ["people", "pieces"] },
-      items: { type: "array", items: {
+      items: { type: "array", maxItems: 18, items: {
         type: "object", additionalProperties: false, required: ["productId", "amount", "unit", "main"],
-        properties: { productId: { type: "string", enum: FOOD }, amount: { type: "number" }, unit: { type: "string", enum: ["g", "ml", "piece"] }, main: { type: "boolean" } },
+        properties: { productId: { type: "string", enum: FOOD.map(toAI) }, amount: { type: "number" }, unit: { type: "string", enum: ["g", "ml", "piece"] }, main: { type: "boolean" } },
       } },
       lacks: nullable("string"),
     },
@@ -219,7 +222,7 @@ const RECIPE_SCHEMA = {
 };
 export async function plan(p: Provider, text: string): Promise<{ changes: Change[]; costPaise: number; model: string }> {
   const { answer, costPaise } = await ask(p, RECIPE_PROMPT, JSON.stringify({ said: text.replace(MAKE, " cook karna hai ") }), "recipe", RECIPE_SCHEMA, 1500, 9000);
-  return { changes: shopping(Recipe.parse(answer), headcount(text), atHome(text), text), costPaise, model: p.model };
+  return { changes: shopping(fromAI(Recipe.parse(answer)), headcount(text), atHome(text), text), costPaise, model: p.model };
 }
 
 /* ---- speaking ---- */

@@ -46,6 +46,10 @@ group("a dish", () => {
     expect(withDish([], shopping(tea), [], [{ productId: "atta" }])).toEqual([]);
     expect(withDish([], shopping(tea), [], []).map((c) => c.productId)).toEqual(["attasmall"]);
   });
+  test("something the AI names twice in one dish is bought once", () => {
+    const twice: Recipe = { dishes: [{ name: "dal tadka", count: 2, of: "people", lacks: null, items: [item("dal", 50, true), item("tomato", 0), item("tomato", 60), item("onion", 1, false, "piece"), item("onion", 1, false, "piece")] }] };
+    expect(shopping(twice).map((c) => [c.productId, c.amount])).toEqual([["dal", 1], ["tomato", 1], ["onion", 1]]);
+  });
   test("cooks for four when no number was said", () => {
     const one: Recipe = { dishes: [{ name: "kheer", count: 1, of: "people", lacks: null, items: [item("milk", 200, true, "ml"), item("almond", 10), item("cardamom", 1)] }] };
     expect(shopping(one)[0].dish).toBe("kheer, 4 people");

@@ -67,6 +67,7 @@ Asked for by the owner on 28 December 2026. The design checks pass unchanged.
 
 ## Log
 Newest first. One line each: story, agent, what was done, what was checked.
+- Recipes, Claude Code: sambar added nothing about 4 times in 10, and dal tadka could lose its dal. Two causes. The AI ran through the whole shop until its answer was cut off, so the prompt and the schema now say when to stop. And as it began to write "toor dal", the only id it could finish was "tomato", so toor dal is `toordal` in the recipe prompt. A thing named twice in one dish is bought once. The six-widths check now waits for the 10 seconds Rashi gets with five or more items. Odd: a new product whose everyday name starts like another id can slip the same way.
 - Eggs, non-veg and sizes, Claude, asked for by the owner: 8 more products at the end of the list or beside their big pack (`SMALLER`, `NON_VEG` in `src/core/shelf.ts`), `sized()` in `src/core/names.ts`, and informal verbs such as "kar de". Design change: the non-veg mark on store cards. Checked: unit and browser tests, then the live site.
 - `/both`, Claude, asked for by the owner: Rashi's phone is on the left and Kokilaben's on the right, because the story starts with Rashi.
 - Dishes, Claude, asked for by the owner: `src/core/recipe.ts` and `plan()` in `src/server/providers.ts`. A second AI question, sent at the same time as the first, only when she talks about cooking. Checked: unit and browser tests, and about ten dishes typed on the live site.
