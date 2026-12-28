@@ -95,9 +95,10 @@ export function KokilabenLive(props: OwnerProps) {
     if (kept || !look) open(); else void Promise.race([look, new Promise((r) => setTimeout(r, 3000))]).then(open);
     const back = () => { if (!document.hidden) void mine?.pull(); };
     document.addEventListener("visibilitychange", back);
+    addEventListener("online", back);
     void getVoice();
     const all = timers.current;
-    return () => { mine?.stop(); document.removeEventListener("visibilitychange", back); quietEar(); hush(); Object.values(all).forEach(clearTimeout); };
+    return () => { mine?.stop(); document.removeEventListener("visibilitychange", back); removeEventListener("online", back); quietEar(); hush(); Object.values(all).forEach(clearTimeout); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -153,7 +154,7 @@ export function KokilabenLive(props: OwnerProps) {
     const cancel = async () => {
       const got = await ask("/api/order", "DELETE", { home: shop(), id: undone });
       if (over) return;
-      if (got) { go({ type: "cancelSent" }); void keep.current?.pull(); } else t = setTimeout(cancel, 10_000);
+      if (got) { go({ type: "cancelSent" }); void keep.current?.pull(); } else t = setTimeout(cancel, 3000);
     };
     void cancel();
     return () => { over = true; clearTimeout(t); };

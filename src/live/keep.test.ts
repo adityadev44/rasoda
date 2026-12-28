@@ -26,6 +26,14 @@ function open() {
 }
 const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
+test("a cleared browser that opens while the network is down still finds her home", async () => {
+  const a = open(); a.set(4); await later(800); a.k.stop();
+  disk = {}; lose = true;
+  const b = open(); void b.k.pull(); await later(5000); expect(b.week()).toBe(1);
+  lose = false; await later(8000); expect(b.week()).toBe(4);
+  b.k.stop();
+});
+
 test("answers lost over several refreshes never bring an older screen back", async () => {
   const a = open(); a.set(1); lose = true; await later(800); a.k.stop();
   const b = open(); b.set(2); await later(100); b.k.stop();

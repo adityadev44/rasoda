@@ -30,7 +30,7 @@ Shopping apps grew by making customers do the work: notice, search, type, choose
 ## What it should be worth, and how to prove it
 **The value:** orders that get lost today, because the cook forgot to say or the owner forgot to order. **It has not been measured.** This is a demo with no real homes.
 
-**What it has to beat:** Blinkit earns about ₹28 an order before fixed costs (July to September 2026: ₹20,940 crore of orders, about 39.9 crore orders, 5.3% contribution margin). The AI costs well under ₹0.25 for a list of a few items. So the AI pays for itself if about 1 list in 110 is an order that would not have happened. That leaves out setup, support, discounts and message fees.
+**What it has to beat:** Blinkit earns about ₹28 an order before central costs. That is our own sum, from its July to September 2026 results [as reported by Capital Insider](https://capitalinsider.in/article/quick-commerce-q2-results-what-changed): ₹20,940 crore of orders, 39.89 crore orders, and a contribution margin of 5.3%. The AI costs well under ₹0.25 for a list of a few items. So the AI pays for itself if about 1 list in 110 is an order that would not have happened. That leaves out setup, support, discounts and message fees.
 
 **The hard question is "wouldn't they have ordered anyway?"** The test that answers it:
 1. Take homes that have a cook. Give half of them, picked at random, the cook's link. The other half shop as usual.

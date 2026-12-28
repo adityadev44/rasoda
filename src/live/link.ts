@@ -16,6 +16,9 @@ export function homeCode(asked?: string) {
   return made;
 }
 
+/** How long to wait after a failed try: 1 s, 2, 4, 8, then every 10. A connection can go dead for some seconds, and she shouldn't wait longer than that. */
+export const again = (failed: number) => Math.min(10_000, 1000 * 2 ** Math.max(0, failed - 1));
+
 /** Asks the server, and gives null if it can't answer. */
 export async function ask<T>(path: string, method = "GET", body?: unknown): Promise<{ status: number; body: T } | null> {
   try {
@@ -35,7 +38,7 @@ export async function post(code: string, to: "owner" | "cook", message: ToOwner 
   } catch { return "again"; }
 }
 
-/** Asks for new messages every 2 seconds while the page can be seen, and every 10 while the link is down. */
+/** Asks for new messages every 2 seconds while the page can be seen, and again soon if the link is down. */
 export type Follow = {
   /** The last message this screen has already used. Without it, the last one this device has seen. */
   from?: number;
@@ -45,13 +48,13 @@ export type Follow = {
 };
 export function follow<M>(code: string, to: "owner" | "cook", got: (messages: { seq: number; message: M }[], first: boolean) => void, { from, tick, ended }: Follow = {}) {
   const key = `rasoda:${code}:${to}:seq`;
-  let after = from ?? (Number(store.get(key)) || 0), first = !after, over = false, timer: ReturnType<typeof setTimeout>;
+  let after = from ?? (Number(store.get(key)) || 0), first = !after, over = false, failed = 0, timer: ReturnType<typeof setTimeout>;
   const ask = async () => {
     clearTimeout(timer);
     let wait = 2000;
     if (!document.hidden) {
       try {
-        const r = await fetch(`/api/home/${code}?to=${to}&after=${after}`, { signal: AbortSignal.timeout(10_000) });
+        const r = await fetch(`/api/home/${code}?to=${to}&after=${after}`, { signal: AbortSignal.timeout(6000) });
         if (over) return;
         if (r.status === 404 || r.status === 410) { over = true; ended?.(); return; }
         if (!r.ok) throw new Error();
@@ -60,8 +63,9 @@ export function follow<M>(code: string, to: "owner" | "cook", got: (messages: { 
         if (seq > after) { after = seq; store.set(key, String(seq)); }
         if (messages.length) got(messages, first);
         first = false;
+        failed = 0;
         tick?.();
-      } catch { wait = 10_000; }
+      } catch { wait = again(++failed); }
     }
     if (!over) timer = setTimeout(ask, wait);
   };

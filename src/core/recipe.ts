@@ -52,7 +52,7 @@ function label(d: Recipe["dishes"][number]) {
 /** The AI gives what one person, or one roti, needs. Everything after that is a sum. `people` is the number she said. Whole packs to buy, things to check at home, and what the store doesn't have. */
 export function shopping(recipe: Recipe, people: number | null = null, home: string[] = [], text = ""): Change[] {
   // Meat, fish and eggs only when she named them, or the dish does.
-  const spoken = ` ${split(`${text} ${recipe.dishes.map((d) => d.name).join(" ")}`).join(" ")} `, meant = (id: string) => !NON_VEG.has(id) || MORE[id].aliases.some((a) => spoken.includes(` ${split(a).join(" ")} `)) || (id === "egg" && /om+[ae]?let+|ऑमलेट|आमलेट|bhurji/i.test(spoken) && !/paneer|पनीर/.test(spoken));
+  const spoken = ` ${split(`${text} ${recipe.dishes.map((d) => d.name).join(" ")}`).join(" ")} `, named = (id: string) => MORE[id].aliases.some((a) => spoken.includes(` ${split(a).join(" ")} `)), meant = (id: string) => !NON_VEG.has(id) || named(id) || (id === "egg" && /om+[ae]?let+|ऑमलेट|आमलेट|bhurji/i.test(spoken) && !/paneer|पनीर/.test(spoken));
   const need = new Map<string, { part: number; main: boolean; dishes: string[] }>(), missing = new Set<string>();
   for (const dish of recipe.dishes) {
     const d = people && dish.of !== "pieces" ? { ...dish, count: people, of: "people" as const } : // She said no number of people, so a "1" is the AI repeating "for one person".
@@ -64,8 +64,10 @@ export function shopping(recipe: Recipe, people: number | null = null, home: str
     const lacks = word && !sells(word) && d.name.toLowerCase().includes(word) ? word : "";
     if (lacks) missing.add(lacks);
     const seen = new Set<string>(); // The AI sometimes names one thing twice in a dish. The first real amount counts.
+    const extra = (id: string) => known(id) && !named(id) && ((id === "chole" && d.items.some((i) => i.productId === "dal")) || (id === "rice" && /^(sambar|rasam|dal( tadka| fry)?)$/.test(name.split(",")[0].toLowerCase())));
     for (const item of d.items) {
       const id = item.productId;
+      if (extra(id)) continue; // The AI sometimes puts chickpeas or rice in a sambar.
       if (!known(id) || !meant(id) || home.includes(id) || NOT_FOOD.has(id) || !(item.amount > 0) || seen.has(id) || (lacks && !GRAVY.has(id) && !BASICS.has(id))) continue;
       seen.add(id);
       const whole = P[id].ut === "pieces" || P[id].ut === "piece";

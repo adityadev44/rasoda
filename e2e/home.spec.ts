@@ -52,6 +52,26 @@ test("link Rashi, get her list, order, delivered, past orders, then lose the pho
   await sees(fresh, "Order ₹240");
 });
 
+test("opened while the connection is dead: her own home comes by itself when it's back, and Rashi's list too", async ({ browser }) => {
+  const owner = await phone(browser), cook = await phone(browser, ["dahi khatam"]);
+  await owner.goto("/");
+  const home = await homeOf(owner);
+  await tap(owner, /^Add Milk$/);
+  await sees(owner, "Order ₹521");
+  await owner.waitForTimeout(1800); // It is saved within a second.
+  const fresh = await phone(browser), dead = /\/api\/(state|home)\//;
+  await fresh.route(dead, (r) => r.abort());
+  await fresh.goto(`/?h=${home}`);
+  await sees(fresh, "Order ₹455"); // The example, because nothing answers.
+  await fresh.waitForTimeout(3000);
+  await fresh.unroute(dead);
+  await sees(fresh, "Order ₹521");
+  await cook.goto(`/cook?h=${home}`);
+  await tap(cook, mic);
+  await sees(cook, sent);
+  await sees(fresh, /^Curd,/);
+});
+
 test("a replaced link stops working at once, and the new one works", async ({ browser }) => {
   const owner = await phone(browser), old = await phone(browser, ["dal khatam"]), next = await phone(browser, ["dal khatam"]);
   await owner.goto("/");
