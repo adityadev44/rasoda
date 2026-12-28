@@ -32,6 +32,12 @@ group("a dish", () => {
     const wild = shopping({ dishes: [{ name: "dal", count: 2, of: "people", lacks: null, items: [item("dal", 90000, true), item("onion", 8, false, "piece"), item("salt", -4)] }] });
     expect(wild.map((c) => [c.productId, c.amount])).toEqual([["dal", 1], ["onion", 1]]);
   });
+  test("cooks for four when no number was said", () => {
+    const one: Recipe = { dishes: [{ name: "kheer", count: 1, of: "people", lacks: null, items: [item("milk", 200, true, "ml"), item("almond", 10), item("cardamom", 1)] }] };
+    expect(shopping(one)[0].dish).toBe("kheer, 4 people");
+    expect(shopping(one, 10).map((c) => [c.productId, c.amount, !!c.check])).toEqual([["milk", 2, false], ["almond", 1, true], ["cardamom", 1, true]]);
+    expect(shopping(one, 1)[0].dish).toBe("kheer, 1 person");
+  });
   test("is not fooled when the AI gives the amount for everyone", () => {
     const all = { dishes: [{ ...PBM.dishes[0], items: PBM.dishes[0].items.map((i) => ({ ...i, amount: i.amount * 6 })) }] };
     const packs = Object.fromEntries(shopping(all, 6).map((c) => [c.productId, c.amount]));

@@ -30,12 +30,12 @@ export type Recipe = z.infer<typeof Recipe>;
 /** Used by the spoon, and already in most kitchens. */
 const BASICS = new Set("salt sugar oil mustardoil ghee turmeric redchilli dhaniapowder cumin mustardseeds garammasala pepper cardamom cloves cinnamon ajwain".split(" "));
 /** A pack this dear is not bought for a few spoons of it. */
-const DEAR = 100, LITTLE = 0.2;
+const DEAR = 100, LITTLE = 0.2, SOME = 0.5;
 /** The most one person's plate uses, in grams, ml or pieces. The AI sometimes gives the amount for everyone, and that must never be multiplied again. */
 const MOST: Record<string, number> = Object.fromEntries(([
-  [1.5, "turmeric redchilli dhaniapowder cumin mustardseeds garammasala pepper cardamom cloves cinnamon ajwain curryleaves"], [4, "ginger garlic chilli salt"], [6, "coriander"], [10, "mint cashew almond raisin peanut makhana"],
+  [1.5, "turmeric redchilli dhaniapowder cumin mustardseeds garammasala curryleaves"], [0.4, "pepper cardamom cloves cinnamon ajwain"], [4, "ginger garlic chilli salt"], [6, "coriander"], [10, "mint cashew almond raisin peanut makhana"],
   [12, "butter ghee oil mustardoil"], [30, "sugar jaggery"], [50, "besan suji sevai"], [60, "onion dal moong chanadal masoor urad rajma chole poha sabudana peas"], [80, "tomato rice noodles curd capsicum"], [100, "paneer atta maida pasta mushroom carrot beans"],
-  [150, "potato"], [250, "milk"], [0.25, "lauki cabbage cauliflower lemon coconut"], [1, "corn banana apple"],
+  [150, "potato"], [200, "milk"], [0.25, "lauki cabbage cauliflower lemon coconut"], [1, "corn banana apple"],
 ] as [number, string][]).flatMap(([n, ids]) => ids.split(" ").map((id) => [id, n])));
 const mostFor = (id: string, piece: boolean) => (MOST[id] ?? 200) / (piece ? 2 : 1);
 /** How people say the things a dish may still need, for the words the mic suggests. */
@@ -52,7 +52,8 @@ function label(d: Recipe["dishes"][number]) {
 export function shopping(recipe: Recipe, people: number | null = null, home: string[] = []): Change[] {
   const need = new Map<string, { part: number; main: boolean; dishes: string[] }>(), missing = new Set<string>();
   for (const dish of recipe.dishes) {
-    const d = people && dish.of !== "pieces" ? { ...dish, count: people, of: "people" as const } : { ...dish, count: dish.count && dish.count > 0 ? dish.count : 4, of: dish.of ?? ("people" as const) };
+    const d = people && dish.of !== "pieces" ? { ...dish, count: people, of: "people" as const } : // She said no number of people, so a "1" is the AI repeating "for one person".
+      { ...dish, count: dish.count && dish.count > (dish.of === "pieces" ? 0 : 1) ? dish.count : 4, of: dish.of ?? ("people" as const) };
     const name = label(d), times = Math.min(d.count!, 50)
     if (!name) continue;
     const word = (d.lacks ?? "").replace(/[^\p{L}\p{M} ]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
@@ -70,7 +71,7 @@ export function shopping(recipe: Recipe, people: number | null = null, home: str
     }
   }
   const bought = [...need].map(([productId, n]): Change => {
-    const check = n.part <= LITTLE && (BASICS.has(productId) || (!n.main && P[productId].pr >= DEAR));
+    const check = BASICS.has(productId) ? n.part <= LITTLE : !n.main && P[productId].pr >= DEAR && n.part <= SOME;
     return { action: "add", productId, heard: "", amount: Math.min(most(productId), Math.max(1, Math.ceil(+n.part.toFixed(3)))), unit: "pack", people: null, dish: n.dishes.join(" and ").slice(0, 80), ...(check ? { check: true } : {}) };
   });
   return [...bought.filter((c) => !c.check), ...bought.filter((c) => c.check), ...[...missing].slice(0, 3).map((heard): Change => ({ action: "add", productId: null, heard, amount: null, unit: null, people: null }))];
