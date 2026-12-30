@@ -4,9 +4,10 @@ import { applyChanges, merge } from "./cart";
 import { bigOf } from "./catalogue";
 import type { Change } from "./changes";
 import type { ToCook } from "./messages";
+import { noDish } from "./recipe";
 import { USUALS, known } from "./products";
 
-export type Step = "idle" | "listening" | "working" | "missed" | "unsold" | "late" | "absent" | "blocked" | "check" | "sent" | "coming" | "delivered" | "later" | "cancelled" | "unseen";
+export type Step = "idle" | "listening" | "working" | "missed" | "unsold" | "late" | "absent" | "dish" | "blocked" | "check" | "sent" | "coming" | "delivered" | "later" | "cancelled" | "unseen";
 const id = z.string().refine(known);
 /** Only what has really been sent, or answered, survives a refresh. */
 const Shape = z.object({ version: z.literal(1), step: z.enum(["idle", "sent", "coming", "delivered", "later", "cancelled", "unseen"]), ids: z.array(z.tuple([id, z.number().int().min(1).max(10)])), gone: z.array(id), sentAt: z.number(),
@@ -40,6 +41,8 @@ export function cookNext(s: Cook, ev: CookEvent): Cook {
     // An answer that came while she talked waits until she has seen that she wasn't heard.
     case "missed": case "blocked": return { ...s, step: ev.type, said: null, left: 2 };
     case "heard": {
+      // She said how it should taste, not what to make. Asking her to repeat it would never end.
+      if (!ev.said.changes.length && noDish(ev.said.text)) return { ...s, step: "dish", said: null, left: 2 };
       const { lines, missing, check } = applyChanges([], ev.said.changes, "cook", (p) => p in USUALS);
       const no = ev.said.changes.filter((c) => c.action === "remove" && c.productId && !lines.some((l) => bigOf(l.productId) === bigOf(c.productId!))).map((c) => c.productId!), gone = [...new Set(no)].filter((p) => has(s.list, p));
       if (!lines.length && !gone.length && no.length && (s.list.length || s.way.length)) return { ...s, step: no.some((p) => has(s.way, p)) ? "late" : "absent", said: null, left: 2, missing };

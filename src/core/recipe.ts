@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { P, bigOf } from "./catalogue";
 import type { Change } from "./changes";
+import { NOT_A_NAME, plain } from "./matcher";
 import { packing, sells, split } from "./names";
 import { MORE, known, most } from "./products";
 import { NON_VEG, SMALLER } from "./shelf";
@@ -16,6 +17,16 @@ const COOKING = [
   /बनवा?य|करायच|બનાવ|রান্না|বানা|ਬਣਾ|செய்ய|சமை|చేయా|వండ|ಮಾಡಬೇಕ|ಅಡುಗೆ/,
 ];
 export const asksForDish = (text: string) => COOKING.some((r) => r.test(text));
+
+/** Words that say she wants to cook, but not what: a taste, a meal, "something". And the small words around them. */
+const NO_DISH = new Set(("teekha tikha teekhi tikhi teeka tika meetha mitha meethi mithi namkeen chatpata chatpati spicy sweet tasty healthy halka halki garam thanda accha acha achha naya kuch kuchh something some food khana khaana nashta naashta sabzi sabji lunch dinner breakfast " +
+  "तीखा तीखी मीठा मीठी नमकीन चटपटा चटपटी हल्का हल्की गरम ठंडा अच्छा नया कुछ खाना नाश्ता सब्ज़ी सब्जी " +
+  "banana banaana banani banaani banane banao bana banaungi banaunga rahi raha rahe hoon hun hai hain he h hoga hogi karna chahiye make making cook cooking prepare want to i we am are is lets gonna " +
+  "बनाना बनानी बनाने बनाओ बना बनाऊंगी रही रहा हूं हूँ है हैं होगा होगी करना चाहिए " +
+  "aaj kal raat dopahar subah shaam ko mein me mai ke ka ki liye hum humein mujhe main ne aur bhi to toh wala wali sa si thoda thodi bahut zyada for today tonight tomorrow " +
+  "आज कल रात दोपहर सुबह शाम को में के का की लिए हम हमें मुझे मैं ने और भी तो वाला वाली सा सी थोड़ा थोड़ी बहुत").split(" ").map(plain));
+/** "Teekha banana hai": there is nothing to buy until she names the dish. */
+export const noDish = (text: string) => asksForDish(text) && split(text).every((w) => NO_DISH.has(w) || NOT_A_NAME(w));
 
 const NOT_FOOD = new Set(["dish", "soap", "detergent", "toothpaste", "shampoo", "phenyl", "matches"]);
 export const FOOD = Object.keys(P).filter((id) => !NOT_FOOD.has(id) && bigOf(id) === id);

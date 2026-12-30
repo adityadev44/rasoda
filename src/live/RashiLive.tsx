@@ -63,8 +63,8 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
     draw();
   };
   const speak = () => {
-    const now = ref.current, step = now.step as Reply | "check" | "unsold" | "late" | "absent", missing = now.missing, off = now.gone;
-    if (step === "late" || step === "absent") { setLoud(true); return void say({ text: NOTICE[step], ask: { notice: step } }, () => setLoud(false)); }
+    const now = ref.current, step = now.step as Reply | "check" | "unsold" | "late" | "absent" | "dish", missing = now.missing, off = now.gone;
+    if (step === "late" || step === "absent" || step === "dish") { setLoud(true); return void say({ text: NOTICE[step], ask: { notice: step } }, () => setLoud(false)); }
     if (step !== "check" && step !== "unsold" && !SAY[step as Step] && step !== "missed") return;
     setLoud(true);
     void say(step === "unsold" ? { text: spokenMissing(missing), ask: { missing } } : step === "check" ? { text: checked(now), ask: { lines: lines(now), off, missing, check: now.check } } : { text: spokenReply(step, now.gone), files: replySounds(step, now.gone), ask: { reply: step, gone: now.gone } }, () => setLoud(false));
@@ -177,7 +177,7 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
 
   /* The prototype's renderVals(), fed by the real state. */
   function values() {
-    const on = s.step === "listening", talk = on || ["idle", "working", "missed", "unsold", "late", "absent", "blocked"].includes(s.step), check = s.step === "check", go_ = s.step === "coming", here = s.step === "delivered";
+    const on = s.step === "listening", talk = on || ["idle", "working", "missed", "unsold", "late", "absent", "dish", "blocked"].includes(s.step), check = s.step === "check", go_ = s.step === "coming", here = s.step === "delivered";
     const all: [string, number][] = [...s.ids, ...(go_ || check || s.step === "sent" ? s.gone : []).map((id) => [id, 0] as [string, number])], n = Math.max(1, all.length);
     const now = s.list.length ? s.list : s.way;
     const size = n === 1 ? 130 : n === 2 ? (check ? 132 : 100) : n > 6 || (n > 3 && !talk && !check) ? 50 : 78, tight = size === 50, pic = PIC[s.step] ?? PIC.sent;
@@ -190,7 +190,7 @@ export function RashiLive({ page, code: asked, sent, notify, replies }: CookProp
       frame: page ? `width:100%;max-width:480px;margin:0 auto;height:${zoom < 1 ? `calc(100dvh / ${zoom.toFixed(3)});zoom:${zoom.toFixed(3)}` : "100dvh"};` : "width:390px;max-width:100%;height:844px;",
       ground: go_ ? "#0B6B3A" : "#FFC93C", ink: go_ ? "#FFFFFF" : "#14161F", picW: tight ? pic.w / 2 : pic.w, picH: tight ? 75 : 150, picBox: pic.box, picLine: pic.line, pic: pic.p, picFill: pic.f,
       talk, listening: on, idle: talk && !on, shows: !talk, checking: check, after: !talk && !check,
-      talkText: on ? "सुन रही हूँ" : ({ working: "एक सेकंड", missed: "फिर से बोलिए", unsold: spokenMissing(s.missing), late: NOTICE.late, absent: NOTICE.absent, blocked: "माइक चालू कीजिए" } as Partial<Record<Step, string>>)[s.step] ?? "बोलिए", micLabel: on ? "बोलना हो गया" : "बोलिए",
+      talkText: on ? "सुन रही हूँ" : ({ working: "एक सेकंड", missed: "फिर से बोलिए", unsold: spokenMissing(s.missing), late: NOTICE.late, absent: NOTICE.absent, dish: NOTICE.dish, blocked: "माइक चालू कीजिए" } as Partial<Record<Step, string>>)[s.step] ?? "बोलिए", micLabel: on ? "बोलना हो गया" : "बोलिए",
       mic, again: mic, hear: () => { unlock(); speak(); },
       talkStyle: talk && now.length ? "justify-content:flex-start;gap:26px;min-height:0;overflow-y:auto" : "justify-content:center;gap:36px", talkTextStyle: talk && now.length ? "font-size:38px;line-height:48px" : "font-size:52px;line-height:64px",
       now: now.length ? { title: s.list.length ? "अभी की लिस्ट" : "आ रहा है", items: now.map(([id, k]) => ({ art: P[id].art, h: P[id].h, q: qty(id, k) })) } : null,

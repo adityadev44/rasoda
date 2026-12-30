@@ -12,7 +12,7 @@ const id = z.string().refine(known);
 const missing = z.array(z.string().regex(/^[\p{L}\p{M} ]{1,40}$/u)).max(4);
 const Body = z.union([
   z.object({ missing: missing.min(1) }).strict(),
-  z.object({ notice: z.enum(["late", "absent"]) }).strict(),
+  z.object({ notice: z.enum(["late", "absent", "dish"]) }).strict(),
   z.object({ lines: z.array(z.object({ productId: id, packs: z.number().int().min(1).max(10) })).max(30), off: z.array(id).max(30).optional(), check: z.array(id).max(30).optional(), missing: missing.optional() }).refine((b) => b.lines.length || b.off?.length),
   z.object({ reply: z.enum(["coming", "delivered", "cancelled", "sent", "later", "unseen", "missed"]), gone: z.array(id).max(30) }),
 ]);

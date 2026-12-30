@@ -3,8 +3,8 @@ import { applyChanges } from "./cart";
 import type { Change } from "./changes";
 import { cookNext, cookStart } from "./cook";
 import { atHome } from "./names";
-import { fresh, live, next, phrase, type Event } from "./home";
-import { asksForDish, shopping, withDish, type Recipe } from "./recipe";
+import { WHICH_DISH, fresh, live, next, phrase, type Event } from "./home";
+import { asksForDish, noDish, shopping, withDish, type Recipe } from "./recipe";
 
 const item = (productId: string, amount: number, main = false, unit: "g" | "ml" | "piece" = "g") => ({ productId, amount, unit, main });
 const PBM: Recipe = { dishes: [{ name: "paneer butter masala", count: 6, of: "people", lacks: "cream", items: [item("paneer", 100, true), item("butter", 10, true), item("tomato", 60, true), item("onion", 50), item("ginger", 3), item("cashew", 8), item("oil", 7, false, "ml"), item("garammasala", 1)] }] };
@@ -104,4 +104,12 @@ group("a dish", () => {
     const s = cookNext(cookStart(), { type: "heard", said: { text: "paneer butter masala banana hai", changes: shopping(PBM), source: "ai", model: "", heardBy: "", costPaise: 0 } });
     expect([s.step, s.ids.length, s.missing, s.check, s.left, s.total]).toEqual(["check", 5, [], ["cashew", "oil", "garammasala"], 10, 10]);
   });
+});
+
+test("a taste is not a dish", () => {
+  for (const t of ["teekha banana hai", "तीखा बनाना है।", "आज कुछ मीठा बनाना है", "kuch teekha banana hai", "khana banana hai", "sabzi banani hai 4 log ke liye", "I want to make something spicy"]) expect([t, noDish(t)]).toEqual([t, true]);
+  for (const t of ["sambar banana hai", "lauki ki sabzi banani hai", "teekhi paneer sabzi banani hai", "meetha mein kheer banana hai", "4 roti banana hai", "teekha banana hai aur doodh khatam", "तीखा पोहा बनाना है", "mirch khatam"]) expect([t, noDish(t)]).toEqual([t, false]);
+  const said = { text: "तीखा बनाना है।", changes: [], source: "matcher" as const, model: "", heardBy: "", costPaise: 0 };
+  expect(cookNext(cookStart(), { type: "heard", said }).step).toBe("dish");
+  expect(next(fresh("2026-12-30"), { type: "understood", text: "teekha banana hai", changes: [], how: "matcher", heardBy: "", model: "", costPaise: 0 }).msg).toBe(WHICH_DISH);
 });

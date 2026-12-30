@@ -159,3 +159,13 @@ test("she hears what the store doesn't have", async ({ page }) => {
   await sees(page, "दूध एक लीटर।");
   await sees(page, "hing दुकान में नहीं है।");
 });
+test("a taste with no dish gets asked for the dish, and then it works", async ({ page }) => {
+  await recogniser(page, ["तीखा बनाना है", "doodh khatam"]);
+  await hindiVoice(page);
+  await page.goto("/cook");
+  await tap(page, mic);
+  await sees(page, "कौन सी डिश? नाम बोलिए।");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("कौन सी डिश? नाम बोलिए।");
+  await tap(page, mic);
+  await sees(page, "दूध एक लीटर।");
+});

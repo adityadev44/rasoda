@@ -38,7 +38,7 @@ export const spokenOff = (ids: string[]) => `${ids.map((id) => P[id].h).join(", 
 /** "तेल, नमक घर में देख लीजिए।" */
 export const spokenCheck = (ids: string[]) => `${ids.map((id) => P[id].h).join(", ")} घर में देख लीजिए।`;
 /** Why something can't be taken off: it is already ordered, or it was never on the list. */
-export const NOTICE = { late: "ऑर्डर हो चुका है।", absent: "यह लिस्ट में नहीं है।" };
+export const NOTICE = { late: "ऑर्डर हो चुका है।", absent: "यह लिस्ट में नहीं है।", dish: "कौन सी डिश? नाम बोलिए।" };
 
 /** The three notes that come with the demo, and how a Hindi voice should say them. */
 export const NOTES = {

@@ -7,7 +7,7 @@ import { Change } from "./changes";
 import { addDays } from "./dates";
 import { FIRST_NOTE } from "./first-note";
 import { USUALS, known, most } from "./products";
-import { SPOKEN_AS } from "./recipe";
+import { SPOKEN_AS, noDish } from "./recipe";
 import { NOTES } from "./replies";
 import { decide, type AlwaysRule } from "./trust";
 
@@ -96,7 +96,7 @@ export type Event =
   | { type: "nextWeek"; id: string; today: string }
   | { type: "incoming"; id: string; today: string; text: string; changes: Change[]; how: "ai" | "matcher"; heardBy: string; model: string; costPaise: number; recording?: string | null; seq?: number; /** Rashi can see the example on her own screen, as on /both, so her next list adds to it. */ join?: boolean };
 
-export const MISSED = "Didn't catch that. Try again.", ONLY_ITEMS = "I can only change items. Try saying", SAME = "It's in your cart already.", LEAST = "It's one pack already.", WORKING = "Got it. One second.", BUSY = "Voice is busy. Type it instead.", REFUSED = "Type it instead.";
+export const MISSED = "Didn't catch that. Try again.", ONLY_ITEMS = "I can only change items. Try saying", SAME = "It's in your cart already.", LEAST = "It's one pack already.", WHICH_DISH = "Which dish? Say its name, like sambar.", WORKING = "Got it. One second.", BUSY = "Voice is busy. Type it instead.", REFUSED = "Type it instead.";
 /** "We don't have eggs or hing yet." */
 const notSold = (words: string[]) => { const w = [...new Set(words)]; return `We don't have ${w.length < 2 ? w[0] : `${w.slice(0, -1).join(", ")} or ${w.at(-1)}`} yet.`; };
 const verb = (id: string) => (/s$/.test(P[id].n) ? "are" : "is");
@@ -250,6 +250,7 @@ function step(s: Home, ev: Event): Home {
       if (!got.removed.length && !got.added.length && !got.changed.length) {
         // The words were read, but there was nothing to change: "dal daal do" when dal is already there.
         const same = wasOpen && ev.changes.some((c) => c.productId);
+        if (!ev.changes.length && noDish(ev.text)) return { ...s, heard: "", msg: WHICH_DISH };
         return { ...s, check: got.check, heard: same && !got.check.length ? s.heard : "", msg: missing || (same && sizeSaid(ev.text) ? `That's the ${sizeSaid(ev.text) === "small" ? "smallest" : "biggest"} pack we have.` : same ? (ev.changes.some((c) => c.action === "set" && c.unit === "pack" && c.amount === 1) ? LEAST : wasOpen && ev.changes.every((c) => c.action === "add" && live(s).some((l) => l.productId === c.productId)) ? SAME : "") : ONLY_ITEMS) };
       }
       const lines: HomeLine[] = [];

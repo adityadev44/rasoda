@@ -1,12 +1,14 @@
 /* Words to changes: the AI if there is one, then the keyword matcher. Neither sees a price. */
 import type { Change } from "../core/changes";
 import { atHome, read, relative } from "../core/names";
-import { asksForDish, withDish } from "../core/recipe";
+import { asksForDish, noDish, withDish } from "../core/recipe";
 import { firstOf, pick, plan, understand, type Cart } from "./providers";
 
 export type Understood = { changes: Change[]; source: "ai" | "matcher"; model: string; costPaise: number };
 
 export async function interpret(text: string, cart: Cart, from: "owner" | "cook", allowed: () => Promise<boolean>): Promise<Understood> {
+  // No dish was named, so there is nothing to work out. Asked anyway, the AI makes one up.
+  if (noDish(text)) return { changes: [], source: "matcher", model: "keyword matcher", costPaise: 0 };
   const list = pick().understand;
   if (!list.length || !(await allowed())) return byRule(text, cart);
   // A dish needs two answers, asked at the same time so she doesn't wait twice: what was asked for, and what goes into it.
