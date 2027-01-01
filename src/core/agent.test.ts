@@ -24,7 +24,7 @@ test("the AI's list is held to limits", () => {
 test("a failed step adds nothing and says so", async () => {
   assert.match((await cook("kheer banana hai", tools(null, {}))).stopped!, /Nothing was added/);
   const down = await cook("kheer banana hai", { needs: async () => dish(need("milk", 200, "ml")), search: async () => { throw new Error("down"); } });
-  assert.deepEqual([down.items.length, down.stopped], [0, "The shop didn't answer. It may be limiting searches: try again in a few minutes. Nothing was added."]);
+  assert.deepEqual([down.items.length, down.stopped], [0, "The shop didn't answer. It may be limiting searches: try again later. Nothing was added."]);
 });
 test("a look-alike is not the thing", () => {
   assert.equal(isThe("fresh cream", "iD Fresh Tomato Chutney"), false);
@@ -70,4 +70,24 @@ test("egg puffs and eggplant are not eggs, and one spelling finds the other", ()
 
 test("water is not shopped for", () => {
   assert.deepEqual(checked({ dish: "egg curry", people: 4, items: [need("water", 500, "ml"), need("onion", 100)] }, "egg curry").map((i) => i.name), ["onion"]);
+});
+
+test("two names for one thing, a maker's name, and a look-alike", () => {
+  assert.ok(isThe("dahi", "Hans Yoghurt 2%"));
+  assert.ok(isThe("atta", "Wheat / Chapathi Flour"));
+  assert.ok(!isThe("curd", "Eastern Curd Chilli"));
+  assert.ok(!isThe("chicken", "Maggi Chicken Cubes Box"));
+  assert.ok(isThe("maggi", "Maggi 2 Minutes Noodles"));
+  assert.ok(!isThe("amul butter", "Amul Butter Cookies", "Amul"));
+  const parle = { ...shop("Parle-G 300g", "300 gm", 199)[0], shelf: "biscuits" as const };
+  assert.deepEqual(right("parle g biscuit", [parle]), [parle]);
+  const puffs = { ...shop("Puffs Egg", "1 pack", 499)[0], shelf: "ready" as const };
+  assert.deepEqual(right("eggs", [puffs]), []);
+});
+
+test("a spice packet with chicken on it is not chicken", () => {
+  const packet = { ...shop("National Butter Chicken", "47 gm", 199)[0], shelf: "mix" as const };
+  assert.deepEqual(right("chicken", [packet]), []);
+  assert.deepEqual(right("butter chicken masala", [{ ...packet, name: "National Butter Chicken Masala" }]).length, 1);
+  assert.ok(!isThe("dahi", "Gits Dahi Vada"));
 });

@@ -69,7 +69,7 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
     if (got.lane === "usual" && !before.length) setTitle("Your usual");
     if (fromCook) { setCook(fromCook); setTape(voice); }
     if (got.dish || fromCook) setVersus(null);
-    setMsg([missing.length ? `Not found: ${missing.join(", ")}.` : "", unasked.length ? `The shop is limiting searches, so these weren't looked up: ${unasked.join(", ")}. Say it again in a few minutes.` : ""].filter(Boolean).join(" "));
+    setMsg([missing.length ? `Not found: ${missing.join(", ")}.` : "", unasked.length ? `The shop is limiting searches, so these weren't looked up: ${unasked.join(", ")}. Say it again later.` : ""].filter(Boolean).join(" "));
   }
   const run = async (said: string) => {
     if (!said.trim()) return;

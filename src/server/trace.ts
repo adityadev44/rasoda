@@ -2,7 +2,7 @@
 export function why(e: unknown) {
   const m = e instanceof Error ? e.message : "";
   return /sign in|unauthorized|401/i.test(m) ? "The shop sign-in has expired: sign in again"
-    : /rate limited|too many/i.test(m) ? "The shop is limiting how fast it can be asked: wait a few minutes"
+    : /rate limited|too many/i.test(m) ? "The shop is limiting how fast it can be asked: try again later"
     : /no saved address/.test(m) ? "No saved address on the shop account"
     : /status (401|402|403)/.test(m) ? "A service refused us: check the key and the credits"
     : /status 429/.test(m) ? "A service is limiting us, or credits have run out"

@@ -26,7 +26,10 @@ export type Tools = {
   listed?: (names: string[]) => void;
 };
 
-const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/oo/g, "u").replace(/(es|s)$/, ""));
+/** Two names for one thing, so that what she says finds what the shop calls it. */
+const SAME: Record<string, string> = { dahi: "curd", yogurt: "curd", yoghurt: "curd", chawal: "rice", dhaniya: "coriander", nimbu: "lemon", pyaaz: "onion", haldi: "turmeric" };
+const words = (s: string) => s.toLowerCase().replace(/\b(wheat|chapathi|chapati)( \/ chapathi)? flour\b/g, "atta").replace(/\bgram flour\b/g, "besan").split(/[^a-z0-9]+/).filter(Boolean)
+  .map((w) => { const one = w.replace(/oo/g, "u").replace(/(es|s)$/, ""); return SAME[one] ?? SAME[w] ?? one; });
 /** Words that describe the thing but don't name it. */
 const GENERIC = new Set(words("fresh powder whole leaves nuts green red paste"));
 /** Is this result the thing asked for? "Fresh cream" must not become a tomato chutney because both say fresh. */
@@ -36,10 +39,14 @@ export function ranked(all: Product[], picked: Product | null, right: (p: Produc
   return shown.map((p) => ({ product: p, why: p === picked ? "picked" : p.stock <= 0 ? "out of stock" : right(p) ? "" : "not what was asked" }));
 }
 /** A different thing that only borrows the name: atta noodles are not atta, butter chicken masala is not butter. */
-const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|nutricrunch|makhana)(s|es)?\b/gi;
-export function isThe(asked: string, product: string) {
+const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|cube|vada|vadai|bara|chaat|raita|lassi|chilli|chillie|nutricrunch|makhana)(s|es)?\b/gi;
+/** Makers whose name alone is how people ask, where the shop doesn't always say who made a thing. */
+const MAKERS = /^(maggi|kurkure|haldirams?|mtr)$/i;
+export function isThe(asked: string, product: string, brand = "") {
   const own = ` ${words(asked).join(" ")} `;
-  if ([...product.matchAll(BORROWED)].some((m) => !own.includes(` ${words(m[1])[0]} `))) return false;
+  // Asked for by the maker's name alone, "maggi", whatever they make is it.
+  const byMaker = MAKERS.test(asked.trim()) || (!!brand && words(asked).every((w) => words(brand).includes(w)));
+  if (!byMaker && [...product.matchAll(BORROWED)].some((m) => !own.includes(` ${words(m[1])[0]} `))) return false;
   const said = ` ${words(product).join(" ")} `, all = words(asked), key = all.filter((w) => !GENERIC.has(w));
   return all.length > 0 && (key.length ? key : all).every((w) => said.includes(` ${w} `));
 }
@@ -50,8 +57,14 @@ const SHELVES = { biscuits: /\b(biscuit|cookie|rusk|toast|khari|cracker|snack)s?
     For a dish, nothing off a shelf of made things counts unless one was asked for. For a thing asked for by name, which
     may be a brand of biscuit, it counts only when nothing else does. */
 export function right(asked: string, found: Product[], dish = false) {
-  const all = found.filter((p) => isThe(asked, p.name)), plain = all.filter((p) => !p.shelf || SHELVES[p.shelf].test(asked));
-  return dish || plain.length ? plain : all;
+  const biscuit = /\bbiscuits?\b/i.test(asked);
+  // "Parle-G" does not say biscuit: its shelf does.
+  const all = found.filter((p) => isThe(asked, biscuit && p.shelf === "biscuits" ? `${p.name} biscuit` : p.name, p.brand));
+  // Meat asked for as meat is never a packet or a ready meal with the word on it.
+  const meat = MEAT.test(asked) && !/\b(masala|mix|cube|puff|cutlet)s?\b/i.test(asked);
+  const plain = all.filter((p) => !p.shelf || (!meat && (p.shelf === "mix" || SHELVES[p.shelf].test(asked))));
+  // Only a brand of biscuit or namkeen is ever asked for without saying what it is. A ready meal never is.
+  return dish || meat || plain.length ? plain : all.filter((p) => p.shelf !== "ready");
 }
 
 /** Bought rarely and used by the spoon. Code decides this, not the AI. */
@@ -110,7 +123,7 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
 
   tools.listed?.(buy.map((i) => i.name));
   const found = await step("Shop search", "Search for each item, side by side", () => tools.search(buy.map((i) => i.name)).catch(() => null), (r) => (r ? `${buy.length} items in one search` : "the shop didn't answer"));
-  if (!found) return { ...plan, stopped: "The shop didn't answer. It may be limiting searches: try again in a few minutes. Nothing was added." };
+  if (!found) return { ...plan, stopped: "The shop didn't answer. It may be limiting searches: try again later. Nothing was added." };
 
   // One more look, under another name, for what the first search missed. Never more than one.
   const missed = buy.flatMap((i, at) => (i.also && i.also.toLowerCase() !== i.name && !right(i.name, found[at] ?? [], true).some((p) => p.stock > 0) ? [{ at, as: i.also.toLowerCase() }] : []));

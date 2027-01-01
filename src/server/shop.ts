@@ -87,15 +87,22 @@ async function past(): Promise<Past[]> {
     return bought.all;
   } catch { return []; }
 }
+const SHOP_SAYS: Record<string, string> = { Curd: "dahi", "Wheat flour": "atta" };
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 async function list(wants: Want[], store: Store): Promise<Plan> {
-  const t = performance.now(), [found, before] = await Promise.all([search(wants.map((w) => w.query), store), store === "zepto" ? past() : Promise.resolve([] as Past[])]);
+  // What the shop calls it, where our own list's name finds other things.
+  const plainly = (w: Want) => SHOP_SAYS[w.query] ?? w.query, asked = wants.map((w) => (w.extra ? `${w.extra} ${plainly(w)}` : plainly(w)));
+  const unasked = new Set<string>();
+  const t = performance.now(), [found, before] = await Promise.all([search(asked, store, unasked), store === "zepto" ? past() : Promise.resolve([] as Past[])]);
+  // Nothing by that brand or kind: look for the plain thing, and say so on the row.
+  const without = wants.flatMap((w, i) => (w.extra && !right(asked[i], found[i]).some((p) => p.stock > 0) ? [i] : []));
+  if (without.length) { const again = await search(without.map((i) => plainly(wants[i])), store, unasked).catch(() => without.map(() => [])); without.forEach((i, k) => { found[i] = again[k]; asked[i] = plainly(wants[i]); }); }
   const items = wants.map((w, i) => {
-    const kept = right(w.query, found[i]), usual = kept.find((p) => p.stock > 0 && before.some((b) => same(b.name, p.name)));
+    const kept = right(asked[i], found[i]), usual = kept.find((p) => p.stock > 0 && before.some((b) => same(b.name, p.name)));
     // What this home bought before comes first, and the row says so. Otherwise Zepto's order stands.
     const l = choose(w, usual ? [usual, ...kept.filter((p) => p !== usual)] : kept);
-    return { id: w.query, name: w.query, dish: "", product: l.product, packs: l.packs, note: usual && l.product === usual ? "you've bought this before" : kept.length ? l.note : "no match in the shop's results", shop: ranked(found[i], l.product, (p) => kept.includes(p)) };
+    return { id: w.query, name: w.query, dish: "", product: l.product, packs: l.packs, note: usual && l.product === usual ? "you've bought this before" : !kept.length ? (unasked.has(asked[i].toLowerCase()) ? "not searched" : "no match in the shop's results") : without.includes(i) ? `no ${w.extra} one found: this is another` : l.note, shop: ranked(found[i], l.product, (p) => kept.includes(p)) };
   });
   return { items, atHome: [], paise: items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0), steps: [{ by: "Shop search" as const, name: "Search for each item, side by side", ms: Math.round(performance.now() - t), detail: `${items.length} items` }] };
 }

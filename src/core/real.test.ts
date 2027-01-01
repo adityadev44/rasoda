@@ -31,3 +31,19 @@ test("two things joined by 'and' are both searched for, known or not", () => {
   const polite = route("doodh, please");
   assert.equal(polite.lane === "search" && polite.wants.length, 1);
 });
+
+test("the words said with a thing are kept, and packs are counted", () => {
+  const wants = (t: string) => { const r = route(t); return r.lane === "search" ? r.wants.map((w) => [w.query, w.extra, w.amount, w.unit]) : r.lane; };
+  assert.deepEqual(wants("organic toor dal"), [["Toor dal", "organic", null, null]]);
+  assert.deepEqual(wants("amul butter aur 2 packets maggi"), [["Butter", "amul", null, null], ["maggi", undefined, 2, "pack"]]);
+  assert.deepEqual(wants("mujhe do kilo toor dal chahiye"), [["Toor dal", undefined, 2, "kg"]]);
+});
+test("a weight too big for ten small packs takes a bigger one", () => {
+  const found = products([raw("small", "2 Lb"), raw("mid", "4 Lb")]);
+  const got = choose({ query: "atta", amount: 10, unit: "kg" }, found);
+  assert.deepEqual([got.product?.name, got.packs], ["mid", 6]);
+});
+
+test("a pack sold by weight with no size stated is not passed over", () => {
+  assert.equal(choose({ query: "tomato", amount: 480, unit: "g" }, products([raw("Roma", "Per LB"), raw("Chutney", "283 g")])).product?.name, "Roma");
+});

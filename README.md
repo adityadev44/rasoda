@@ -107,6 +107,8 @@ Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" i
 - The shop limits how often it can be asked. Answers are kept, and an older one is shown with the time it was saved.
 - `/zepto` is the same app on Zepto. It needs your own Zepto sign-in, so it only runs on your computer: `npm run zepto:connect`.
 
+The public shop limits how often it can be searched. `node scripts/warm-shop.mjs` asks it slowly for everyday items, so that saved answers are there when it refuses.
+
 ## Run it
 ```
 npm ci
