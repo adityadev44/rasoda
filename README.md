@@ -98,6 +98,15 @@ Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" i
 - When the browser does the listening, some browsers send the sound to their maker, such as Google or Apple.
 - Kokilaben's recordings are never stored. Rashi's is kept for one hour, so Kokilaben can play it. The words of a list are kept with the open cart until the next one. Nothing said is logged.
 
+## Shopping a real catalogue
+
+`/shop` takes the same kind of request to a real shop's own search: a list, a dish, an occasion, a comparison, a correction. `/shop/both` shows the cook's phone beside the owner's, `/shop/shopper` runs made-up households and checks each answer, `/shop/status` shows what is up.
+
+- The shop is Indian Grocery Store, Canada, through the agent search that Shopify shops publish. No sign-in. Prices are in Canadian dollars. Nothing is ordered and nothing is written to the shop.
+- The AI only says what is needed. The shop ranks. Code picks the pack, and each row shows the shop's own results in its order, so you can swap.
+- The shop limits how often it can be asked. Answers are kept, and an older one is shown with the time it was saved.
+- `/zepto` is the same app on Zepto. It needs your own Zepto sign-in, so it only runs on your computer: `npm run zepto:connect`.
+
 ## Run it
 ```
 npm ci

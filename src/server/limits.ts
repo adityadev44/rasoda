@@ -20,17 +20,17 @@ function visitor(req: Request) {
 }
 
 /** Counts one paid call. True if it may go ahead. */
-export async function allow(req: Request) {
+export async function allow(req: Request, each = EACH, what = "limit") {
   const now = Date.now();
   const cap = Number(process.env.DAILY_AI_CAP) || 600;
-  const mine = `limit:${visitor(req)}:${Math.floor(now / (WINDOW * 1000))}`, day = `limit:day:${new Date(now).toISOString().slice(0, 10)}`;
+  const mine = `${what}:${visitor(req)}:${Math.floor(now / (WINDOW * 1000))}`, day = `${what}:day:${new Date(now).toISOString().slice(0, 10)}`;
   const got = await redis(async (r) => {
     const n = await r.incr(mine);
     if (n === 1) await r.expire(mine, WINDOW);
-    if (n > EACH) return false; // One visitor over the limit doesn't use up the day for everyone.
+    if (n > each) return false; // One visitor over the limit doesn't use up the day for everyone.
     const all = await r.incr(day);
     if (all === 1) await r.expire(day, 90_000);
     return all <= cap;
   });
-  return got ? got.value : count(mine, WINDOW) <= EACH && count(day, 90_000) <= cap;
+  return got ? got.value : count(mine, WINDOW) <= each && count(day, 90_000) <= cap;
 }

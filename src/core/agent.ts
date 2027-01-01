@@ -1,0 +1,124 @@
+/* The dish agent. The AI is asked one thing: what the dish needs. It never sees a price, a stock
+   count or a platform's reply. Code searches, keeps the platform's order, does the sums and says what it did. */
+import { z } from "zod";
+import { P } from "./catalogue";
+import { occasion } from "./intent";
+import { headcount, read } from "./names";
+import { choose, type Product, size } from "./real";
+
+export const LIMITS = { items: 18, searches: 2, words: 300, people: 30, perPerson: { g: 200, ml: 250, piece: 3 } };
+/** All the AI may say. Amounts are for one person; code does the multiplying. */
+export const Needs = z.object({
+  dish: z.string().max(60), people: z.number().nullable().catch(null),
+  items: z.array(z.object({ name: z.string().max(40), amount: z.number().catch(0), unit: z.enum(["g", "ml", "piece"]).catch("g"), hindi: z.string().max(30).optional().catch(undefined), also: z.string().max(40).optional().catch(undefined) })).max(30),
+});
+export type Needs = z.infer<typeof Needs>;
+export type Step = { name: string; ms: number; detail: string; by?: "AI" | "Shop search" | "Code rule" };
+/** What the shop itself returned for one line, in its order. Shown so the handoff can be seen, and to swap. */
+export type Ranked = { product: Product; why: "picked" | "not what was asked" | "out of stock" | "" };
+export type Item = { id: string; name: string; dish: string; product: Product | null; packs: number; note: string; /** For the cook's screen. */ hindi?: string; shop?: Ranked[] };
+export type Plan = { items: Item[]; atHome: string[]; steps: Step[]; paise: number; dish?: string; people?: number; stopped?: string; compare?: string[]; /** Limits that changed the answer. */ rules?: string[]; /** AI cost, in paise. */ cost?: number };
+export type Tools = {
+  needs: (text: string) => Promise<(Needs & { costPaise?: number }) | null>;
+  /** One search for all the items at once: a list of results for each query, in the platform's order. */
+  search: (queries: string[]) => Promise<Product[][]>;
+  /** Told what will be shopped for as soon as it is known, before the search. */
+  listed?: (names: string[]) => void;
+};
+
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/(es|s)$/, ""));
+/** Words that describe the thing but don't name it. */
+const GENERIC = new Set(words("fresh powder whole leaves nuts green red paste"));
+/** Is this result the thing asked for? "Fresh cream" must not become a tomato chutney because both say fresh. */
+export function ranked(all: Product[], picked: Product | null, right: (p: Product) => boolean): Ranked[] {
+  const shown = all.slice(0, 6);
+  if (picked && !shown.includes(picked)) shown.push(picked);
+  return shown.map((p) => ({ product: p, why: p === picked ? "picked" : p.stock <= 0 ? "out of stock" : right(p) ? "" : "not what was asked" }));
+}
+/** A different thing that only borrows the name: atta noodles are not atta, butter chicken masala is not butter. */
+const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|nutricrunch|makhana)(s|es)?\b/gi;
+export function isThe(asked: string, product: string) {
+  const own = ` ${words(asked).join(" ")} `;
+  if ([...product.matchAll(BORROWED)].some((m) => !own.includes(` ${words(m[1])[0]} `))) return false;
+  const said = ` ${words(product).join(" ")} `, all = words(asked), key = all.filter((w) => !GENERIC.has(w));
+  return all.length > 0 && (key.length ? key : all).every((w) => said.includes(` ${w} `));
+}
+
+/** Bought rarely and used by the spoon. Code decides this, not the AI. */
+const STAPLE = /\b(salt|sugar|oil|ghee|turmeric|haldi|cumin|jeera|mustard seed|garam masala|pepper|cardamom|elaichi|clove|cinnamon|ajwain|hing|asafoetida|saffron)s?\b|\b(chilli|coriander|cumin|dhaniya|mirch) powder\b/;
+/** What one person's plate takes of the things the AI most often overdoes, in grams or ml. */
+const PLATE: [RegExp, number][] = [[/\bpaneer\b/, 100], [/cashew|kaju|almond|badam|raisin|kishmish/, 10], [/\bcream\b/, 30], [/\b(butter|ghee)\b/, 15], [/ginger|garlic|coriander lea|chilli/, 6], [/\bonion/, 60], [/tomato/, 80]];
+const most = (name: string, unit: "g" | "ml" | "piece") => (unit === "piece" ? LIMITS.perPerson.piece : (PLATE.find(([r]) => r.test(name))?.[1] ?? LIMITS.perPerson[unit]));
+const MEAT = /\b(egg|chicken|mutton|fish|prawn|meat|keema)/i;
+/** The same, as people say them. */
+const SAID_MEAT = /\b(egg|anda|ande|chicken|murgh|mutton|gosht|fish|machli|machhli|prawn|jhinga|meat|keema|omelette?)|अंड|चिकन|मुर्ग|मटन|मछली|झींगा|कीमा|ऑमलेट|आमलेट/i;
+/** The AI's list, made safe: plain names, once each, no more than a plate can hold, no meat nobody named. */
+export function checked(n: Needs, text: string) {
+  const seen = new Set<string>();
+  return n.items.flatMap((i) => {
+    const name = i.name.replace(/[^a-z ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30);
+    if (!name || seen.has(name) || !(i.amount > 0) || (MEAT.test(name) && !SAID_MEAT.test(`${text} ${n.dish}`))) return [];
+    seen.add(name);
+    // Shown to the cook, so only Hindi letters get through.
+    const hindi = /^[\u0900-\u097F ]+$/.test(i.hindi?.trim() ?? "") ? i.hindi!.trim() : undefined;
+    return [{ ...i, name, hindi, staple: STAPLE.test(name), amount: Math.min(i.amount, most(name, i.unit)) }];
+  }).slice(0, LIMITS.items);
+}
+
+export async function cook(text: string, tools: Tools, now: () => number = () => performance.now()): Promise<Plan> {
+  const plan: Plan = { items: [], atHome: [], steps: [], paise: 0 };
+  const step = async <T>(by: Step["by"], name: string, job: () => Promise<T>, detail: (got: T) => string) => {
+    const t = now(), got = await job();
+    plan.steps.push({ by, name, ms: Math.round(now() - t), detail: detail(got) });
+    return got;
+  };
+  if (text.length > LIMITS.words) return { ...plan, stopped: "That is too long. Say the dish and for how many." };
+
+  const needs = await step("AI", "Work out what is needed", () => tools.needs(text).catch(() => null), (n) => (n ? `${n.items.length} ingredients` : "the AI didn't answer"));
+  if (!needs) return { ...plan, stopped: "I couldn't work out the dish just now. Nothing was added." };
+  // An occasion is not a recipe: one pack of each, and tea or sugar are part of the shopping.
+  const party = occasion(text);
+  const people = Math.min(LIMITS.people, Math.max(1, Math.round(headcount(text) ?? needs.people ?? 4)));
+  const list = checked(needs, text), buy = list.filter((i) => party || !i.staple);
+  // What she named herself is on the list, whether or not the AI repeated it.
+  if (party) for (const c of read(text)) {
+    const name = c.productId ? (P[c.productId].n as string).toLowerCase() : "";
+    if (name && !buy.some((i) => isThe(name, i.name) || isThe(i.name, name))) buy.unshift({ name, amount: 1, unit: "piece", hindi: P[c.productId!].h as string, staple: false });
+  }
+  plan.dish = needs.dish.replace(/[^\p{L}\p{M} ]/gu, "").trim();
+  plan.people = party ? (headcount(text) ?? undefined) : people;
+  plan.cost = needs.costPaise;
+  plan.atHome = list.filter((i) => !party && i.staple).map((i) => i.name);
+  if (!buy.length) return { ...plan, stopped: "I didn't find a dish to shop for." };
+  const rules = (plan.rules = ["The AI was shown no prices or stock, and nothing can be ordered"]);
+  if (plan.atHome.length) rules.push(`Left out what a kitchen usually has: ${plan.atHome.join(", ")}`);
+  const dropped = needs.items.filter((i) => MEAT.test(i.name) && !list.some((l) => l.name === i.name.toLowerCase().trim())).map((i) => i.name);
+  if (dropped.length) rules.push(`Took out meat or egg nobody named: ${dropped.join(", ")}`);
+  const capped = party ? [] : buy.filter((i) => needs.items.some((n) => n.name.toLowerCase().trim() === i.name && n.amount > i.amount)).map((i) => i.name);
+  if (capped.length) rules.push(`Held to a plate's worth: ${capped.join(", ")}`);
+
+  tools.listed?.(buy.map((i) => i.name));
+  const found = await step("Shop search", "Search for each item, side by side", () => tools.search(buy.map((i) => i.name)).catch(() => null), (r) => (r ? `${buy.length} items in one search` : "the shop didn't answer"));
+  if (!found) return { ...plan, stopped: "The shop didn't answer. It may be limiting searches: try again in a few minutes. Nothing was added." };
+
+  // One more look, under another name, for what the first search missed. Never more than one.
+  const missed = buy.flatMap((i, at) => (i.also && i.also.toLowerCase() !== i.name && !(found[at] ?? []).some((p) => isThe(i.name, p.name) && p.stock > 0) ? [{ at, as: i.also.toLowerCase() }] : []));
+  const asked = buy.map((i) => i.name);
+  if (missed.length) await step("Shop search", "Search again under another name", async () => {
+    const again = await tools.search(missed.map((m) => m.as)).catch(() => []);
+    missed.forEach((m, k) => { if (again[k]?.some((p) => isThe(m.as, p.name) && p.stock > 0)) { found[m.at] = again[k]; asked[m.at] = m.as; } });
+  }, () => missed.map((m) => `${buy[m.at].name} as ${m.as}`).join(", "));
+
+  await step("Code rule", "Choose packs and do the sums", async () => {
+    buy.forEach((i, at) => {
+      const all = found[at] ?? [], fits = (p: Product) => isThe(asked[at], p.name), right = all.filter(fits);
+      const line = right.length ? choose({ query: asked[at], amount: party ? null : +(i.amount * people).toFixed(1), unit: party ? null : i.unit }, right) : null;
+      // Say how many of the shop's own results were passed over, wrong ones included.
+      const passed = line?.product ? all.indexOf(line.product) : 0;
+      const note = !line ? "no match in the shop's results" : !line.product || line.note === "check the pack size" ? line.note : passed ? `skipped ${passed} above it` : (size(line.product.pack, "g")?.n ?? 0) >= 1000 && !party && i.unit !== "g" ? "a big pack: check it" : "";
+      plan.items.push({ id: i.name, name: i.name, hindi: i.hindi, dish: plan.dish!, product: line?.product ?? null, packs: line?.packs ?? 0, note, shop: ranked(all, line?.product ?? null, fits) });
+    });
+    plan.paise = plan.items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0);
+  }, () => `${plan.items.filter((x) => x.product).length} of ${buy.length} found`);
+  return plan;
+}
