@@ -91,3 +91,5 @@ test("a spice packet with chicken on it is not chicken", () => {
   assert.deepEqual(right("butter chicken masala", [{ ...packet, name: "National Butter Chicken Masala" }]).length, 1);
   assert.ok(!isThe("dahi", "Gits Dahi Vada"));
 });
+
+test("a sweet made of mawa is not mawa", () => assert.ok(!isThe("mawa", "Khoya Burfi")));

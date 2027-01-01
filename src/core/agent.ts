@@ -39,7 +39,7 @@ export function ranked(all: Product[], picked: Product | null, right: (p: Produc
   return shown.map((p) => ({ product: p, why: p === picked ? "picked" : p.stock <= 0 ? "out of stock" : right(p) ? "" : "not what was asked" }));
 }
 /** A different thing that only borrows the name: atta noodles are not atta, butter chicken masala is not butter. */
-const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|cube|vada|vadai|bara|chaat|raita|lassi|chilli|chillie|nutricrunch|makhana)(s|es)?\b/gi;
+const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|cube|vada|vadai|bara|chaat|raita|lassi|burfi|barfi|peda|ladoo|laddu|chilli|chillie|nutricrunch|makhana)(s|es)?\b/gi;
 /** Makers whose name alone is how people ask, where the shop doesn't always say who made a thing. */
 const MAKERS = /^(maggi|kurkure|haldirams?|mtr)$/i;
 export function isThe(asked: string, product: string, brand = "") {
@@ -79,12 +79,14 @@ const SAID_MEAT = /\b(egg|anda|ande|chicken|murgh|mutton|gosht|fish|machli|machh
 export function checked(n: Needs, text: string) {
   const seen = new Set<string>();
   return n.items.flatMap((i) => {
-    const name = i.name.replace(/[^a-z ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30);
+    let name = i.name.replace(/[^a-z ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30);
     // Water comes from the tap.
     if (!name || /^((hot|warm|cold|drinking) )?water$/.test(name) || seen.has(name) || !(i.amount > 0) || (MEAT.test(name) && !SAID_MEAT.test(`${text} ${n.dish}`))) return [];
     seen.add(name);
     // Shown to the cook, so only Hindi letters get through.
     const hindi = /^[\u0900-\u097F ]+$/.test(i.hindi?.trim() ?? "") ? i.hindi!.trim() : undefined;
+    // In a dish, turmeric is the powder: the shop lists the fresh root first.
+    if (name.toLowerCase() === "turmeric") name = "turmeric powder";
     return [{ ...i, name, hindi, staple: STAPLE.test(name), amount: Math.min(i.amount, most(name, i.unit)) }];
   }).slice(0, LIMITS.items);
 }
