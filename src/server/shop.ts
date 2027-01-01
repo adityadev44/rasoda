@@ -1,5 +1,5 @@
 /* The local Zepto screen's server side. It uses the sign-in saved on this computer, so it only answers this computer. */
-import { cook, isThe, ranked, type Plan } from "../core/agent";
+import { cook, ranked, right, type Plan } from "../core/agent";
 import { compare, subjects } from "../core/compare";
 import { bigOf } from "../core/catalogue";
 import { read as heardAs } from "../core/names";
@@ -92,10 +92,10 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 async function list(wants: Want[], store: Store): Promise<Plan> {
   const t = performance.now(), [found, before] = await Promise.all([search(wants.map((w) => w.query), store), store === "zepto" ? past() : Promise.resolve([] as Past[])]);
   const items = wants.map((w, i) => {
-    const right = found[i].filter((p) => isThe(w.query, p.name)), usual = right.find((p) => p.stock > 0 && before.some((b) => same(b.name, p.name)));
+    const kept = right(w.query, found[i]), usual = kept.find((p) => p.stock > 0 && before.some((b) => same(b.name, p.name)));
     // What this home bought before comes first, and the row says so. Otherwise Zepto's order stands.
-    const l = choose(w, usual ? [usual, ...right.filter((p) => p !== usual)] : right);
-    return { id: w.query, name: w.query, dish: "", product: l.product, packs: l.packs, note: usual && l.product === usual ? "you've bought this before" : l.note, shop: ranked(found[i], l.product, (p) => isThe(w.query, p.name)) };
+    const l = choose(w, usual ? [usual, ...kept.filter((p) => p !== usual)] : kept);
+    return { id: w.query, name: w.query, dish: "", product: l.product, packs: l.packs, note: usual && l.product === usual ? "you've bought this before" : kept.length ? l.note : "no match in the shop's results", shop: ranked(found[i], l.product, (p) => kept.includes(p)) };
   });
   return { items, atHome: [], paise: items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0), steps: [{ by: "Shop search" as const, name: "Search for each item, side by side", ms: Math.round(performance.now() - t), detail: `${items.length} items` }] };
 }

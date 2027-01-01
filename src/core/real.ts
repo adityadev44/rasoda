@@ -7,7 +7,7 @@ import { read, unsold } from "./names";
 import { asksForDish } from "./recipe";
 
 const Raw = z.object({ name: z.string(), price: z.number(), packSize: z.string().catch(""), imageUrl: z.string().nullish(), availableQuantity: z.number().catch(0), isAd: z.boolean().catch(false), productVariantId: z.string(), storeProductId: z.string() });
-export type Product = { /** Set when the shop would not answer and an earlier answer was used. */ savedAt?: number; currency?: string; name: string; paise: number; pack: string; image: string | null; stock: number; ad: boolean; variantId: string; storeProductId: string };
+export type Product = { /** Set when the shop would not answer and an earlier answer was used. */ savedAt?: number; currency?: string; /** Set when the shop shelves it with things already made. */ shelf?: "biscuits" | "namkeens" | "ready"; name: string; paise: number; pack: string; image: string | null; stock: number; ad: boolean; variantId: string; storeProductId: string };
 /** In the platform's order. A result that can't be read is left out, not guessed. */
 export function products(raw: unknown): Product[] {
   return (Array.isArray(raw) ? raw : []).flatMap((r) => { const p = Raw.safeParse(r); if (!p.success) return []; const d = p.data;

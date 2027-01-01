@@ -1,6 +1,6 @@
 /* "Which atta should I buy": the platform's results in its own order, with the sums done by code.
    No AI, and no verdict on quality: nothing here knows it. */
-import { isThe } from "./agent";
+import { right } from "./agent";
 import { P } from "./catalogue";
 import { read } from "./names";
 import { MORE } from "./products";
@@ -40,7 +40,7 @@ export function unitPrice(p: Product): { paise: number; per: "kg" | "L" | "piece
 export type Row = { product: Product; asked: string; note: string };
 export function compare(asked: string[], found: Product[][]): Row[] {
   const seen = new Set<string>();
-  const rows = asked.flatMap((name, i) => (found[i] ?? []).filter((p) => p.stock > 0 && isThe(name, p.name) && !seen.has(p.variantId) && !!seen.add(p.variantId))
+  const rows = asked.flatMap((name, i) => right(name, found[i] ?? []).filter((p) => p.stock > 0 && !seen.has(p.variantId) && !!seen.add(p.variantId))
     .slice(0, asked.length > 1 ? SIDES : SHOWN).map((product) => ({ product, asked: name })));
   const priced = rows.map((r) => unitPrice(r.product));
   // Only like is compared with like: rupees a kilo say nothing about rupees a piece.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { checked, cook, isThe, type Needs, type Tools } from "./agent";
+import { checked, cook, isThe, right, type Needs, type Tools } from "./agent";
 import { products } from "./real";
 
 const need = (name: string, amount: number, unit: "g" | "ml" | "piece" = "g") => ({ name, amount, unit });
@@ -49,4 +49,25 @@ test("biscuits with honey in the name are not honey, and crumbs are not bread", 
   assert.ok(!isThe("honey", "Parle Nutricrunch Honey"));
   assert.ok(!isThe("bread", "Bedessee Bread Crumbs"));
   assert.ok(isThe("tea", "Wagh Bakri Loose Tea 2 LB"));
+});
+
+test("the shop's snack shelf is not an ingredient", () => {
+  const biscuit = { ...shop("Britannia Goodday Butter 231g", "231 gm", 329)[0], shelf: "biscuits" as const };
+  const butter = shop("Natrel  Butter salted", "454 gm", 699)[0];
+  assert.deepEqual(right("butter", [biscuit, butter], true), [butter]);
+  assert.deepEqual(right("butter", [biscuit], true), []);
+  const murukku = { ...shop("Pavan Butter Murukku", "150 gm", 299)[0], shelf: "namkeens" as const };
+  assert.deepEqual(right("butter murukku", [murukku], true), [murukku]);
+  // Asked for by name, a brand of biscuit has no "biscuit" in it.
+  assert.deepEqual(right("goodday butter", [biscuit]), [biscuit]);
+});
+
+test("egg puffs and eggplant are not eggs, and one spelling finds the other", () => {
+  const puffs = { ...shop("Puffs Egg", "1 pack", 499)[0], shelf: "ready" as const };
+  assert.deepEqual(right("eggs", [puffs, shop("Purple Egg Plant", "1 lb", 299)[0]], true), []);
+  assert.ok(isThe("kasuri methi", "MDH Kasoori Methi 100g"));
+});
+
+test("water is not shopped for", () => {
+  assert.deepEqual(checked({ dish: "egg curry", people: 4, items: [need("water", 500, "ml"), need("onion", 100)] }, "egg curry").map((i) => i.name), ["onion"]);
 });

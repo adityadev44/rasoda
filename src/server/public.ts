@@ -11,6 +11,7 @@ const Money = z.object({ amount: z.number(), currency: z.string() });
 const Image = z.array(z.object({ url: z.string() })).catch([]);
 const Raw = z.object({
   id: z.string(), title: z.string(), tags: z.array(z.string()).catch([]), media: Image,
+  collections: z.array(z.object({ handle: z.string() })).catch([]),
   variants: z.array(z.object({ id: z.string(), price: Money, availability: z.object({ available: z.boolean() }).catch({ available: true }), media: Image })).min(1),
 });
 
@@ -20,7 +21,8 @@ export function fromShop(raw: unknown): Product[] {
     if (!p.success) return [];
     const d = p.data, v = d.variants.find((x) => x.availability.available) ?? d.variants[0];
     const pack = d.tags.find((t) => t.startsWith("Size_"))?.slice(5) ?? d.title.match(/\d+(?:\.\d+)?\s*(?:kg|gms?|g|lbs?|ml|ltr|l)\b/i)?.[0] ?? "1 pack";
-    return [{ name: d.title, paise: v.price.amount, currency: v.price.currency, pack, image: d.media[0]?.url ?? v.media[0]?.url ?? null, stock: v.availability.available ? 20 : 0, ad: false, variantId: v.id, storeProductId: d.id }];
+    const on = d.collections.map((c) => c.handle), shelf = on.some((h) => h.startsWith("biscuits")) ? ("biscuits" as const) : on.includes("chips-namkeens") || on.includes("papad-fryums") ? ("namkeens" as const) : on.includes("ready-meals") || on.includes("ready-to-eat") ? ("ready" as const) : undefined;
+    return [{ ...(shelf && { shelf }), name: d.title, paise: v.price.amount, currency: v.price.currency, pack, image: d.media[0]?.url ?? v.media[0]?.url ?? null, stock: v.availability.available ? 20 : 0, ad: false, variantId: v.id, storeProductId: d.id }];
   }));
 }
 /** The shop lists some products many times over, under different ids: the first is kept, so the order stands. */
@@ -51,7 +53,9 @@ export async function searchShop(query: string): Promise<Product[]> {
 const FRESH = 3600_000, KEEP_S = 30 * 24 * 3600, AT_ONCE = 3;
 /** Kept under a code, not the words: a search can be close to what someone said. */
 export const hashed = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
-type Saved = { at: number; products: Product[] };
+/** Goes up when what is kept about a product changes, so that older copies are only a fallback. */
+const KEPT = 2;
+type Saved = { at: number; v?: number; products: Product[] };
 const memory = new Map<string, Saved>();
 let blockedUntil = 0, running = 0;
 const waiting: (() => void)[] = [];
@@ -69,13 +73,13 @@ export async function searchSaved(query: string): Promise<Product[]> {
     const got = await Promise.race([redis((r) => r.get(key)), new Promise<null>((done) => setTimeout(done, 1000, null))]);
     if (got?.value) { had = JSON.parse(got.value) as Saved; memory.set(q, had); }
   }
-  if (had && Date.now() - had.at < FRESH) return once(had.products);
+  if (had && had.v === KEPT && Date.now() - had.at < FRESH) return once(had.products);
   try {
     const products = await turn(async () => {
       if (Date.now() < blockedUntil) throw new Error("rate limited");
       return searchShop(q);
     });
-    const now = { at: Date.now(), products };
+    const now = { at: Date.now(), v: KEPT, products };
     memory.set(q, now);
     if (memory.size > 500) memory.delete(memory.keys().next().value!);
     void redis((r) => r.set(key, JSON.stringify(now), "EX", KEEP_S));

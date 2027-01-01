@@ -26,7 +26,7 @@ export type Tools = {
   listed?: (names: string[]) => void;
 };
 
-const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/(es|s)$/, ""));
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/oo/g, "u").replace(/(es|s)$/, ""));
 /** Words that describe the thing but don't name it. */
 const GENERIC = new Set(words("fresh powder whole leaves nuts green red paste"));
 /** Is this result the thing asked for? "Fresh cream" must not become a tomato chutney because both say fresh. */
@@ -36,12 +36,22 @@ export function ranked(all: Product[], picked: Product | null, right: (p: Produc
   return shown.map((p) => ({ product: p, why: p === picked ? "picked" : p.stock <= 0 ? "out of stock" : right(p) ? "" : "not what was asked" }));
 }
 /** A different thing that only borrows the name: atta noodles are not atta, butter chicken masala is not butter. */
-const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|nutricrunch|makhana)(s|es)?\b/gi;
+const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|nutricrunch|makhana)(s|es)?\b/gi;
 export function isThe(asked: string, product: string) {
   const own = ` ${words(asked).join(" ")} `;
   if ([...product.matchAll(BORROWED)].some((m) => !own.includes(` ${words(m[1])[0]} `))) return false;
   const said = ` ${words(product).join(" ")} `, all = words(asked), key = all.filter((w) => !GENERIC.has(w));
   return all.length > 0 && (key.length ? key : all).every((w) => said.includes(` ${w} `));
+}
+
+/** What someone says when they do want something from a shelf of things already made. */
+const SHELVES = { biscuits: /\b(biscuit|cookie|rusk|toast|khari|cracker|snack)s?\b/i, namkeens: /\b(namkeen|mixture|sev|bhujia|murukk?u|chivda|chakri|khakhra|wafer|farsan|papad|fryum|makhana|chip|snack)s?\b/i, ready: /\b(ready|meal|puff|thepla|paratha|samosa|roti|naan|idli|dosa|tikki|frozen|snack)s?\b/i };
+/** The results that are the thing asked for. A biscuit named after butter is not butter: the shop's shelf says so.
+    For a dish, nothing off a shelf of made things counts unless one was asked for. For a thing asked for by name, which
+    may be a brand of biscuit, it counts only when nothing else does. */
+export function right(asked: string, found: Product[], dish = false) {
+  const all = found.filter((p) => isThe(asked, p.name)), plain = all.filter((p) => !p.shelf || SHELVES[p.shelf].test(asked));
+  return dish || plain.length ? plain : all;
 }
 
 /** Bought rarely and used by the spoon. Code decides this, not the AI. */
@@ -57,7 +67,8 @@ export function checked(n: Needs, text: string) {
   const seen = new Set<string>();
   return n.items.flatMap((i) => {
     const name = i.name.replace(/[^a-z ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30);
-    if (!name || seen.has(name) || !(i.amount > 0) || (MEAT.test(name) && !SAID_MEAT.test(`${text} ${n.dish}`))) return [];
+    // Water comes from the tap.
+    if (!name || /^((hot|warm|cold|drinking) )?water$/.test(name) || seen.has(name) || !(i.amount > 0) || (MEAT.test(name) && !SAID_MEAT.test(`${text} ${n.dish}`))) return [];
     seen.add(name);
     // Shown to the cook, so only Hindi letters get through.
     const hindi = /^[\u0900-\u097F ]+$/.test(i.hindi?.trim() ?? "") ? i.hindi!.trim() : undefined;
@@ -102,17 +113,17 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   if (!found) return { ...plan, stopped: "The shop didn't answer. It may be limiting searches: try again in a few minutes. Nothing was added." };
 
   // One more look, under another name, for what the first search missed. Never more than one.
-  const missed = buy.flatMap((i, at) => (i.also && i.also.toLowerCase() !== i.name && !(found[at] ?? []).some((p) => isThe(i.name, p.name) && p.stock > 0) ? [{ at, as: i.also.toLowerCase() }] : []));
+  const missed = buy.flatMap((i, at) => (i.also && i.also.toLowerCase() !== i.name && !right(i.name, found[at] ?? [], true).some((p) => p.stock > 0) ? [{ at, as: i.also.toLowerCase() }] : []));
   const asked = buy.map((i) => i.name);
   if (missed.length) await step("Shop search", "Search again under another name", async () => {
     const again = await tools.search(missed.map((m) => m.as)).catch(() => []);
-    missed.forEach((m, k) => { if (again[k]?.some((p) => isThe(m.as, p.name) && p.stock > 0)) { found[m.at] = again[k]; asked[m.at] = m.as; } });
+    missed.forEach((m, k) => { if (right(m.as, again[k] ?? [], true).some((p) => p.stock > 0)) { found[m.at] = again[k]; asked[m.at] = m.as; } });
   }, () => missed.map((m) => `${buy[m.at].name} as ${m.as}`).join(", "));
 
   await step("Code rule", "Choose packs and do the sums", async () => {
     buy.forEach((i, at) => {
-      const all = found[at] ?? [], fits = (p: Product) => isThe(asked[at], p.name), right = all.filter(fits);
-      const line = right.length ? choose({ query: asked[at], amount: party ? null : +(i.amount * people).toFixed(1), unit: party ? null : i.unit }, right) : null;
+      const all = found[at] ?? [], kept = right(asked[at], all, true), fits = (p: Product) => kept.includes(p);
+      const line = kept.length ? choose({ query: asked[at], amount: party ? null : +(i.amount * people).toFixed(1), unit: party ? null : i.unit }, kept) : null;
       // Say how many of the shop's own results were passed over, wrong ones included.
       const passed = line?.product ? all.indexOf(line.product) : 0;
       const note = !line ? "no match in the shop's results" : !line.product || line.note === "check the pack size" ? line.note : passed ? `skipped ${passed} above it` : (size(line.product.pack, "g")?.n ?? 0) >= 1000 && !party && i.unit !== "g" ? "a big pack: check it" : "";
