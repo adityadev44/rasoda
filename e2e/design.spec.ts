@@ -58,18 +58,18 @@ test.beforeEach(async ({ page }) => {
 const tap = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first().click();
 
 test("first open", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await matches(page, "kokilaben/open");
 });
 
 test("tap an item to change it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Toor dal, 1 kg/);
   await matches(page, "kokilaben/edit");
 });
 
 test("order, yes, next week, undo", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await matches(page, "kokilaben/placed");
   await tap(page, "How AI made this order");
@@ -86,7 +86,7 @@ test("order, yes, next week, undo", async ({ page }) => {
 });
 
 test("order, keep asking, next week", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await tap(page, "Keep asking me");
   await tap(page, "See next week");
@@ -96,7 +96,7 @@ test("order, keep asking, next week", async ({ page }) => {
 });
 
 test("not now, then open again", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Not now");
   await matches(page, "kokilaben/waiting");
   await tap(page, /Rashi's list is waiting/);
@@ -104,7 +104,7 @@ test("not now, then open again", async ({ page }) => {
 });
 
 test("change the cart by voice, then order", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await expect(page.getByText("Listening. Tap when you finish.")).toBeVisible();
   await page.clock.runFor(500);
@@ -119,14 +119,14 @@ test("change the cart by voice, then order", async ({ page }) => {
 
 test("small iPhone: the whole first card fits", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 550 });
-  await page.goto("/");
+  await page.goto("/first");
   const box = await page.getByRole("button", { name: "Order ₹455" }).boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(550);
 });
 
 test("laptop", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.goto("/");
+  await page.goto("/first");
   await matches(page, "laptop");
 });
 

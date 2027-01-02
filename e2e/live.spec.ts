@@ -23,7 +23,7 @@ async function open(clip: string, to: string) {
 const stopped = (page: Page) => page.waitForRequest("**/api/transcribe", { timeout: 30_000 }).then(() => Date.now());
 
 test("she says it, the real AI changes the cart, and ₹215 is ordered", async () => {
-  const { browser, page } = await open("paneer-hatao", "/");
+  const { browser, page } = await open("paneer-hatao", "/first");
   try {
     expect(await page.evaluate(() => fetch("/api/voice").then((r) => r.json()))).toEqual({ hear: "server", speak: "server" });
     const stop = stopped(page);
@@ -72,7 +72,7 @@ const real = async (page: Page, words: string) => {
 };
 test("hing and milk adds only milk", async ({ page }) => {
   await typeInstead(page);
-  await page.goto("/");
+  await page.goto("/first");
   await real(page, "Hing bhi daal do, aur do litre doodh");
   await sees(page, "We don't have hing yet.");
   await sees(page, "Milk, 2 L");
@@ -82,14 +82,14 @@ test("hing and milk adds only milk", async ({ page }) => {
 for (const [words, item] of [["Hing khatam ho gaye", "hing"], ["Add a dozen hing please", "hing"]])
   test(`"${words}" says it isn't sold`, async ({ page }) => {
     await typeInstead(page);
-    await page.goto("/");
+    await page.goto("/first");
     await real(page, words);
     await sees(page, `We don't have ${item} yet.`);
     await sees(page, "Order ₹455");
   });
 test("four people make 200 g of paneer 400 g", async ({ page }) => {
   await typeInstead(page);
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await sees(page, "on the way");
   await tap(page, "Add Paneer");

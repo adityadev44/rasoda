@@ -17,12 +17,14 @@ It simulates a quick-commerce app such as Blinkit or Instamart: a store, a cart,
 ## Show it
 | Link | What it is |
 |---|---|
-| [`/`](https://rasoda-olive.vercel.app) | Kokilaben's phone. Start here |
-| [`/both`](https://rasoda-olive.vercel.app/both) | Both phones side by side, on a laptop |
-| [`/cook`](https://rasoda-olive.vercel.app/cook) | Rashi's phone |
+| [`/`](https://rasoda-olive.vercel.app) | The real shop, [`/shop`](https://rasoda-olive.vercel.app/shop). Start here |
+| [`/both`](https://rasoda-olive.vercel.app/both) | Both phones on the real shop, on a laptop |
+| [`/first`](https://rasoda-olive.vercel.app/first) | The first version, on a demo catalogue: Kokilaben's phone |
+| [`/first/both`](https://rasoda-olive.vercel.app/first/both) | The first version's two phones, on a laptop |
+| [`/cook`](https://rasoda-olive.vercel.app/cook) | The first version: Rashi's phone |
 | [`/?note=cashews`](https://rasoda-olive.vercel.app/?note=cashews) | A note that says someone already agreed. The app still asks |
 
-**On two phones:** open the link on yours. Tap Menu, then "Add Rashi's phone", and send her the link it makes. Her link sends lists and shows the list as it is now, with no prices. It can't place an order or see past ones, and you can replace it at any time.
+**On two phones (first version):** open `/first` on yours. Tap Menu, then "Add Rashi's phone", and send her the link it makes. Her link sends lists and shows the list as it is now, with no prices. It can't place an order or see past ones, and you can replace it at any time.
 
 ## The idea behind it
 Shopping apps grew by making customers do the work: notice, search, type, choose, pay. AI lets the app take that work back. Rasoda does it where it matters most, between the person who knows what's needed and the person who pays.
@@ -121,7 +123,7 @@ npm run dev        # http://localhost:3000
 npm run check      # types, unit tests, build
 npm run e2e        # design lock and every flow, in a real browser
 ```
-It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home. Without it, `/cook` can't send its list, and the checks that need two phones fail. `/` and `/both` still work.
+It works with no keys. To add AI, copy `.env.example` to `.env.local` and fill in what you have, then run `node scripts/check-ai.mjs`. With `REDIS_URL` set, two phones can share a home. Without it, `/cook` can't send its list, and the checks that need two phones fail. `/first` and `/first/both` still work.
 
 With `DATABASE_URL` set, homes and orders are kept: run `node scripts/migrate.mjs` once to make the tables. Without it, everything stays in the browser. For the database tests, run `eval "$(scripts/test-db.sh)"` first. It starts a throwaway Postgres on your computer.
 

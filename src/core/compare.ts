@@ -8,7 +8,7 @@ import { size, type Product } from "./real";
 
 export const SHOWN = 5, SIDES = 3;
 /** The words of a question that don't name the thing. */
-const FILLER = new Set(("which kaunsa kaun sa kaunsi konsa best better compare sasta sasti cheaper cheapest accha achha acha good lena loon lun lu le chahiye chaiye hai hain should i we buy get me mujhe do the a an is are of for in mein me ka ke ki kya one wala wali please brand kind sabse " +
+const FILLER = new Set(("show dikhao dikha dikhaiye batao bataiye which kaunsa kaun sa kaunsi konsa best better compare sasta sasti cheaper cheapest accha achha acha good lena loon lun lu le chahiye chaiye hai hain should i we buy get me mujhe do the a an is are of for in mein me ka ke ki kya one wala wali please brand kind sabse " +
   "कौन कौनसा कौनसी सा सी सबसे सस्ता सस्ती अच्छा अच्छी लेना लूँ लूं चाहिए है हैं का के की में मुझे").split(" "));
 
 /** The shop's word for something in our own catalogue: "atta", not "wheat flour". */

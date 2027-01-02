@@ -59,6 +59,27 @@ const FLOWS = [
   [["paneer butter masala", { home: true, has: [/nanak paneer/i], people: 5 }],
     ["make it spicier", { home: true, has: [/chilli powder/i] }],
     ["make it less spicy", { home: true, removes: /chilli/i }]],
+  // One sentence that changes the size and the heat. The dish must stay, and nothing may be there twice.
+  [["Paneer butter masala banana hai chaar logon ke liye.", { has: [/paneer/i], people: 4, once: /cashew/i }],
+    ["Ab chhe logon ke liye kar do, aur thoda teekha banana hai", { has: [/paneer/i, /chilli powder/i], not: /chicken/i, people: 6, dish: /paneer butter masala/i, once: /cashew/i }],
+    ["make it for two and less spicy", { has: [/paneer/i], people: 2, dish: /paneer butter masala/i, removes: /chilli/i }],
+    ["make it for eight and add milk", { has: [/paneer/i, /milk/i], people: 8 }],
+    ["अब चार लोगों के लिए कर दो, और थोड़ा तीखा बनाना है", { has: [/paneer/i], people: 4, dish: /paneer butter masala/i }],
+    ["guests badh gaye, ab 8 log", { has: [/paneer/i], people: 8, dish: /paneer butter masala/i }],
+    ["do log aur aa rahe hain", { has: [/paneer/i], people: 10, dish: /paneer butter masala/i }],
+    ["make it for six but remove cream", { has: [/paneer/i], not: /cream/i, people: 6, removes: /cream/i }],
+    ["make it creamier", { says: /list is unchanged/i }]],
+  [["chole banana hai", { has: [/chana|chole|chick/i] }],
+    ["make it for six and spicier", { not: /chicken/i, people: 6, dish: /chole/i }],
+    ["Make it spicier and adjust quantities", { says: /already on your list/i }]],
+  [["make it for six and spicier", { says: /which dish/i }]],
+  [["Compare paneer under ₹200", { has: [/paneer/i], notices: /Canadian dollars/ }]],
+  [["compare paneer under $7", { has: [/paneer/i], most: 700 }]],
+  [["show me paneer below 7 dollars", { has: [/paneer/i], most: 700 }]],
+  [["6 guests are coming for tea", { has: [/tea/i] }]],
+  [["paneer under $2", { says: /nothing at CA\$2\.00 or less/i }]],
+  [["Amul Gold 1 litre", { missing: true }]],
+  [["paneer butter masala for four", { home: true, people: 4 }]],
   [["my usual", { home: true, has: [/aashirva/i, /amul.*ghee/i, /nanak paneer/i] }]],
 ];
 
@@ -77,10 +98,15 @@ for (const flow of FLOWS) {
       if (want.items && got.items.length !== want.items) faults.push(`${got.items.length} lines, not ${want.items}`);
       if (want.removes && !got.remove.some((id) => want.removes.test(id))) faults.push("nothing taken off");
       if (want.says && !want.says.test(got.stopped ?? "")) faults.push(`said "${got.stopped ?? ""}"`);
+      if (want.once && names.filter((n) => want.once.test(n)).length > 1) faults.push(`${want.once.source} twice`);
+      if (want.dish && !want.dish.test(got.dish ?? "")) faults.push(`dish became "${got.dish ?? ""}"`);
+      if (want.notices && !want.notices.test(got.notice ?? "")) faults.push(`noted "${got.notice ?? ""}"`);
+      if (want.most && picked.some((i) => i.product.paise > want.most)) faults.push("over the price limit");
+      if (want.missing && (picked.length || !got.items.length)) faults.push("something else was picked");
       if (want.people && got.people !== want.people) faults.push(`for ${got.people}, not ${want.people}`);
       if (want.grams && !picked.some((i) => grams(i) >= want.grams)) faults.push("not enough weight");
       cart = cart.filter((c) => !got.remove.includes(c.id) && !picked.some((i) => i.id === c.id));
-      cart.push(...picked.map((i) => ({ id: i.id, hindi: i.hindi, dish: i.dish || undefined, people: got.people })));
+      cart.push(...picked.map((i) => ({ id: i.id, hindi: i.hindi, dish: i.dish || undefined, people: got.people, each: i.each })));
     }
     all++; if (faults.length) bad++;
     console.log(`${faults.length ? "FAIL" : "ok  "} ${say} (${((performance.now() - t) / 1000).toFixed(1)}s)${faults.length ? " | " + faults.join("; ") : ""}`);

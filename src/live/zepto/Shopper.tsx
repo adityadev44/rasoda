@@ -30,7 +30,7 @@ export function Shopper({ shop = ZEPTO }: { shop?: Shop }) {
         setNow(turn.say);
         let row: Row;
         try {
-          const got = await ask(shop, turn.say, cart.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people })));
+          const got = await ask(shop, turn.say, cart.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people, each: l.each })));
           const found = got.items.filter((i) => i.product);
           if (!got.compare) cart = merge(cart, got.people ? found.map((l) => ({ ...l, people: got.people })) : found, got.remove);
           const lines = found.map((i) => `${i.packs} × ${i.product!.name}`);

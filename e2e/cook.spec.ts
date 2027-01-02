@@ -110,7 +110,7 @@ test("both on one screen, with no link to the server", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.route("**/api/home/**", (r) => r.abort());
   await recogniser(page, ["doodh khatam"]);
-  await page.goto("/both");
+  await page.goto("/first/both");
   await sees(page, "कोकिलाबेन को भेज दिया।");
   await tap(page, "Order ₹455");
   await expect(page.getByText("आ रहा है।")).toBeVisible({ timeout: 1500 });

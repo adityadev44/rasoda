@@ -1,9 +1,6 @@
-import { indiaDay } from "@/core/dates";
-import { BothLive } from "@/live/BothLive";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-/** Kokilaben and Rashi side by side, sharing one home. */
+/** Both phones, on the real shop. The first version's are at /first/both. */
 export default function Page() {
-  return <BothLive today={indiaDay()} />;
+  redirect("/shop/both");
 }

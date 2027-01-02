@@ -2,12 +2,12 @@
 import { cook, isThe, ranked, right, type Plan } from "../core/agent";
 import { compare, subjects } from "../core/compare";
 import { bigOf } from "../core/catalogue";
-import { bought as household, followUp, HOT, HOUSEHOLD, ideas, spice } from "../core/help";
-import { headcount, read as heardAs } from "../core/names";
+import { aboutIt, adjusting, bought as household, followUp, HOT, HOUSEHOLD, ideas, type Adjust } from "../core/help";
+import { read as heardAs } from "../core/names";
 import { noDish } from "../core/recipe";
 import { MORE } from "../core/products";
-import { choose, products, route, type Product, type Want } from "../core/real";
-import { asksToOrder, asksWhatIsThere, kitchenId, refuses, removals, rescale, takenBack, wantsUsual, type Held, occasion } from "../core/intent";
+import { choose, DISH, products, route, type Product, type Want } from "../core/real";
+import { asksToOrder, asksWhatIsThere, kitchenId, priceLimit, refuses, removals, table, takenBack, wantsUsual, type Held, occasion } from "../core/intent";
 import { parsePast, type Past } from "./past";
 import { hashed, searchSaved } from "./public";
 import { redis } from "./redis";
@@ -152,6 +152,42 @@ async function neededFor(said: string) {
   return got;
 }
 
+type Dishes = Parameters<typeof cook>[1];
+/** The dish on the list, for another number of people, hotter or milder, or both. Never another dish. */
+async function adjusted({ people: said, heat, more = 0, times = 1 }: Adjust, cart: Held[], dishes: Dishes, store: Store, home: boolean): Promise<{ result: Plan; remove: string[] }> {
+  let result: Plan = { items: [], atHome: [], paise: 0, steps: [] }, remove: string[] = [];
+  const stop = (stopped: string) => { if (!result.items.length) result.stopped ??= stopped; };
+  const now = cart.findLast((l) => l.dish && l.people)?.people ?? 4, people = said ?? (more || times !== 1 ? Math.max(1, Math.ceil(now * times) + more) : null);
+  if (people) {
+    const dish = cart.find((l) => l.dish)!.dish!, held = cart.filter((l) => l.dish === dish), line = (name: string) => held.find((l) => l.id === name) ?? held.find((l) => isThe(l.id, name) || isThe(name, l.id));
+    // Each line remembers what one person needs, so the same recipe is multiplied again. Only a list from before that asks the AI.
+    const kept = held.flatMap((l) => (l.each ? [{ name: l.id, amount: l.each.n, unit: l.each.unit, hindi: l.hindi, also: l.each.also }] : []));
+    result = await cook(`${dish} for ${people} people`, kept.length ? { ...dishes, needs: async () => ({ dish, people, items: kept }) } : dishes);
+    if (kept.length) result.steps[0] = { ...result.steps[0], by: "Code rule", name: `Multiply each amount for ${people}`, detail: `${kept.length} ingredients, no AI` };
+    // Only what is still on the list is sized again: nothing taken off comes back, and no line is there twice.
+    const ids = new Set<string>();
+    result.items = result.items.flatMap((i) => { const l = i.product && line(i.name); return l && !ids.has(l.id) && ids.add(l.id) ? [{ ...i, id: l.id, dish }] : []; });
+    result.dish = dish; result.atHome = [];
+    const left = held.filter((l) => !ids.has(l.id)).map((l) => l.id);
+    if (result.items.length && left.length) (result.rules ??= []).push(`Left at the same amount: ${left.join(", ")}`);
+    stop("I couldn't size that again. Your list is unchanged.");
+  }
+  if (heat === "mild") {
+    remove = cart.filter((l) => HOT.test(l.id)).map((l) => l.id);
+    result.items = result.items.filter((i) => !remove.includes(i.id));
+    if (remove.length) { (result.rules ??= []).push(`Took off ${remove.join(", ")}`); result = { ...result, notice: result.stopped, stopped: undefined }; }
+    else stop("Nothing hot is on your list. Use less of the chilli you have at home.");
+  } else if (heat === "hot") {
+    if (cart.some((l) => /(chilli|mirch) powder/i.test(l.id))) stop("Red chilli powder is already on your list.");
+    else {
+      const more = await list([{ query: "red chilli powder", amount: null, unit: null }], store, home);
+      result = { ...result, items: [...result.items, ...more.items], steps: [...result.steps, ...more.steps], notice: result.stopped, stopped: undefined };
+    }
+  }
+  result.paise = result.items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0);
+  return { result, remove };
+}
+
 export async function shop(text: string, cart: Held[] = [], listed?: (names: string[]) => void, store: Store = "zepto", atHome = false): Promise<Plan & { lane: Lane; remove: string[] }> {
   const t = performance.now(), got = route(text), routed = { by: "Code rule" as const, name: "Decide which way to go", ms: Math.round(performance.now() - t), detail: got.lane === "search" ? "plain items, no AI" : got.why };
   let result: Plan, lane: Lane = got.lane, remove: string[] = [];
@@ -159,31 +195,30 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
   // The made-up household is for the public shop only: Zepto has the account's own past orders.
   const home = atHome && store === "public";
   const dishes = { search: (q: string[]) => search(q, store), needs: neededFor, listed, ...(home && { prefer: household, people: HOUSEHOLD.people }) };
-  const heat = spice(text), which = ideas(text, headcount(text) ?? (home ? HOUSEHOLD.people : null));
+  const change = adjusting(text), onDish = cart.some((l) => l.dish), limit = priceLimit(text);
+  // What was said beside the change is done too, unless it is a new dish: then the size belongs to that.
+  const besides = change?.rest ? route(change.rest) : null, coming = occasion(text) || /\b(coming|aa rahe)\b|आ रहे/i.test(text), changes = !!change && (onDish || !coming) && (!change.rest || (onDish && (besides!.lane === "search" || (besides!.lane === "agent" && besides!.why === "a change to the cart"))));
+  const which = ideas(text, table(text) ?? (home ? HOUSEHOLD.people : null));
   if (refuses(text)) {
     lane = "agent"; result = nothing("I only add what you name, and I can't order. Nothing was added.");
   } else if (asksToOrder(text)) {
     lane = "change"; result = nothing("I can't order. Tap Add to cart when the list looks right.");
   } else if (asksWhatIsThere(text)) {
     lane = "change"; result = nothing(cart.length ? `On your list: ${cart.map((l) => l.id).join(", ")}.` : "Your list is empty.");
-  } else if (heat && cart.some((l) => l.dish)) {
+  } else if (changes) {
     lane = "change";
-    const hot = cart.filter((l) => HOT.test(l.id)).map((l) => l.id);
-    if (heat === "mild") {
-      remove = hot;
-      result = hot.length ? { items: [], atHome: [], paise: 0, steps: [], stopped: undefined, rules: [`Took off ${hot.join(", ")}`] } : nothing("Nothing hot is on your list. Use less of the chilli you have at home.");
-    } else if (cart.some((l) => /(chilli|mirch) powder/i.test(l.id))) result = nothing("Red chilli powder is already on your list.");
-    else result = await list([{ query: "red chilli powder", amount: null, unit: null }], store, home);
+    if (!onDish) result = nothing("Which dish? Nothing was added.");
+    else {
+      ({ result, remove } = await adjusted(change!, cart, dishes, store, home));
+      if (change!.rest) {
+        const more = await shop(change!.rest, cart, listed, store, atHome);
+        remove = [...new Set([...remove, ...more.remove])];
+        const items = [...result.items.filter((i) => !more.remove.includes(i.id) && !more.items.some((m) => m.id === i.id || (!!ourId(m.id) && ourId(m.id) === ourId(i.id)))), ...more.items];
+        result = { ...result, items, steps: [...result.steps, ...more.steps.slice(1)], stopped: items.length || remove.length ? undefined : (result.stopped ?? more.stopped) };
+      }
+    }
   } else if (which) {
     lane = "agent"; result = { ...nothing(which.question), ask: which };
-  } else if (rescale(text) && cart.some((l) => l.dish)) {
-    lane = "change";
-    const dish = cart.find((l) => l.dish)!.dish!, held = cart.filter((l) => l.dish === dish), n = rescale(text)!;
-    result = await cook(`${dish} for ${n}`, dishes);
-    // Only what is still on the list is sized again: nothing taken off comes back.
-    result.items = result.items.filter((i) => i.product && held.some((l) => isThe(l.id, i.name) || isThe(i.name, l.id))).map((i) => ({ ...i, id: held.find((l) => isThe(l.id, i.name) || isThe(i.name, l.id))!.id }));
-    result.atHome = [];
-    if (!result.items.length) result.stopped ??= "I couldn't size that again. Your list is unchanged.";
   } else if (wantsUsual(text)) {
     lane = "usual"; result = store === "zepto" ? await usual() : home ? await list(HOUSEHOLD.usual.map((query) => ({ query, amount: null, unit: null })), store, home) : nothing("Add things to the cart once and they become your usual.");
   } else if (got.lane === "agent" && got.why === "a change to the cart") {
@@ -209,21 +244,33 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
     }
   } else if (got.lane === "agent" && noDish(text)) {
     result = nothing("Which dish? Nothing was added.");
+  } else if (got.lane === "agent" && aboutIt(text) && !DISH.test(text.trim()) && !occasion(text)) {
+    // About the dish that is there, in words code can't act on. Asked anyway, the AI makes up another dish.
+    lane = "change"; result = nothing(onDish ? "I can change how many it's for, how hot it is, or any item. Your list is unchanged." : "Which dish? Nothing was added.");
   } else if (got.lane === "agent") {
     const unasked = new Set<string>();
     result = await cook(text, { ...dishes, search: (q) => search(q, store, unasked) });
     for (const item of result.items) if (!item.product && unasked.has(item.name)) item.note = "not searched";
   } else if (got.lane === "compare") {
-    const asked = subjects(text), t2 = performance.now();
+    const plainly = limit ? route(limit.rest) : null, one = plainly?.lane === "search" ? plainly.wants[0] : null;
+    const asked = one ? [`${one.extra ?? ""} ${SHOP_SAYS[one.query] ?? one.query}`.trim().toLowerCase()] : subjects(limit?.rest ?? text), t2 = performance.now();
     if (!asked.length) result = { items: [], atHome: [], paise: 0, steps: [], stopped: "Tell me what to compare, such as \"which atta\"." };
     else {
-      const found = await search(asked, store), rows = compare(asked, found);
-      result = { compare: asked, atHome: [], paise: 0, stopped: rows.length ? undefined : "The shop's results had nothing by that name.",
+      const found = await search(asked, store), sold = found.flat().find((p) => p)?.currency ?? "INR", show = (n: number) => (sold === "INR" ? `₹${n}` : `${sold === "CAD" ? "CA$" : `${sold} `}${n.toFixed(2)}`);
+      // A limit in other money is said, not guessed at: nothing here knows today's rate.
+      const applies = limit && (!limit.currency || limit.currency === sold), all = limit ? compare(asked, found) : [];
+      const rows = applies ? compare(asked, found.map((f) => f.filter((p) => p.paise <= limit.amount * 100))) : limit ? all : compare(asked, found);
+      // Only the shop's real first is called that, not the first one left under the limit.
+      if (applies) for (const r of rows) if (!all.some((a) => a.product === r.product && a.note.includes("the shop's first"))) r.note = r.note.replace("the shop's first · ", "");
+      const cheapest = all.length ? Math.min(...all.map((r) => r.product.paise)) / 100 : 0;
+      const notice = !limit || !all.length ? undefined : !applies ? `This shop's prices are in ${sold === "CAD" ? "Canadian dollars" : sold === "INR" ? "rupees" : sold}, so I didn't apply your ${limit.currency === "INR" ? "₹" : "CA$"}${limit.amount} limit. These are all it has.` : rows.length ? `${show(limit.amount)} or less, per pack.` : undefined;
+      result = { notice, compare: asked, atHome: [], paise: 0, stopped: rows.length ? undefined : all.length ? `Nothing at ${show(limit!.amount)} or less. The lowest here is ${show(cheapest)}.` : "The shop's results had nothing by that name.",
         items: rows.map((r) => ({ id: r.product.variantId, name: r.asked, dish: "", product: r.product, packs: 1, note: r.note, shop: ranked(found[asked.indexOf(r.asked)] ?? [], r.product, () => true) })),
         steps: [{ by: "Shop search", name: "Search for each one", ms: Math.round(performance.now() - t2), detail: `${rows.length} to compare, prices worked out by code` }] };
     }
   } else result = await list(got.wants, store, home);
-  result.ask ??= followUp(text, result, home || !!headcount(text) || !!rescale(text));
+  if (limit && lane !== "compare" && result.items.length) result.notice = "I can only apply a price limit to one item at a time, so this list doesn't have one.";
+  result.ask ??= followUp(text, result, home || !!table(text) || (!!change && onDish));
   for (const item of result.items) for (const p of [item.product, ...(item.shop ?? []).map((r) => r.product)]) if (p && store === "zepto") seen.set(p.variantId, p);
   while (seen.size > 2000) seen.delete(seen.keys().next().value!);
   return { ...result, steps: [routed, ...result.steps], lane, remove };

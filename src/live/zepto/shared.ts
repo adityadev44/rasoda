@@ -2,6 +2,7 @@
 import { P, bigOf } from "@/core/catalogue";
 import { read } from "@/core/names";
 import type { Item, Plan } from "@/core/agent";
+import type { Held } from "@/core/intent";
 import type { Product } from "@/core/real";
 
 export type Got = Plan & { lane: "search" | "agent" | "compare" | "change" | "usual"; remove: string[]; firstMs?: number; ms?: number };
@@ -28,7 +29,7 @@ export function traces(): Trace[] { try { return JSON.parse(localStorage.getItem
 function trace(t: Trace) { try { localStorage.setItem("rasoda-trace", JSON.stringify([t, ...traces()].slice(0, 40))); } catch {} }
 export type Quick = { phrase: string; products: Product[] };
 /** A request in words. The shop's own results and the ingredient names arrive before the finished list. */
-export async function ask(shop: Shop, text: string, cart: { id: string; hindi?: string; dish?: string; people?: number }[] = [], on: { listed?: (names: string[]) => void; quick?: (q: Quick) => void } = {}, home = false): Promise<Got> {
+export async function ask(shop: Shop, text: string, cart: Held[] = [], on: { listed?: (names: string[]) => void; quick?: (q: Quick) => void } = {}, home = false): Promise<Got> {
   const t = performance.now(), done = (lane: string, outcome: string, steps: Trace["steps"] = []) => trace({ at: Date.now(), lane, ms: Math.round(performance.now() - t), outcome, steps });
   try {
     const res = await fetch(shop.api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, cart, ...(home && { home }) }) });

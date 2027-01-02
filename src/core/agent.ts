@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { P } from "./catalogue";
 import type { Ask } from "./help";
-import { occasion } from "./intent";
-import { headcount, read } from "./names";
+import { occasion, table, type Plate } from "./intent";
+import { read } from "./names";
 import { choose, type Product, size } from "./real";
 
 export const LIMITS = { items: 18, searches: 2, words: 300, people: 30, perPerson: { g: 200, ml: 250, piece: 3 } };
@@ -16,11 +16,15 @@ export const Needs = z.object({
 export type Needs = z.infer<typeof Needs>;
 /** For words that name nothing to shop for: a joke, a sum, a question about something else. */
 export const ONLY_GROCERY = 'I only help with grocery shopping. Try "paneer butter masala for four". Nothing was added.';
+/** A question about the world, not the kitchen: "who is", "when did". Code turns it away before the AI can make a list of it. */
+const WORLD = /^\s*(?:please |can you |tell me |batao )?(?:who|whom|whose|when|where|why|kaun hai|kab|kahan|kyun|kyon)(?:'s| is| was| are| were| did| does| do| will| won| wrote| made| invented)?\b(?!.*\b(?:buy|get|order|cook|kharid\w*|milega|milegi|milta)\b)|^\s*(?:tell|sing|write) (?:me )?(?:a|an) (?:joke|poem|story|song|essay)\b[^,;]*$/i;
+/** The AI's stand-by answer, tea for guests, when nobody spoke of guests, tea or anyone coming. */
+const madeUpGuests = (dish: string, text: string) => /\bguests?\b/i.test(dish) && !occasion(text) && !/chai|\btea\b|चाय|coming|visit|\baa(?:ne|yenge|ye| rahe)\b|आ रहे|आने|आएंगे|\b(?:log|people|friends|dost|family)\b|लोग/i.test(text);
 export type Step = { name: string; ms: number; detail: string; by?: "AI" | "Shop search" | "Code rule" };
 /** What the shop itself returned for one line, in its order. Shown so the handoff can be seen, and to swap. */
 export type Ranked = { product: Product; why: "picked" | "not what was asked" | "out of stock" | "" };
-export type Item = { id: string; name: string; dish: string; product: Product | null; packs: number; note: string; /** For the cook's screen. */ hindi?: string; shop?: Ranked[] };
-export type Plan = { items: Item[]; atHome: string[]; steps: Step[]; paise: number; dish?: string; people?: number; stopped?: string; compare?: string[]; /** Limits that changed the answer. */ rules?: string[]; /** AI cost, in paise. */ cost?: number; /** One short question, with answers to tap. */ ask?: Ask };
+export type Item = { id: string; name: string; dish: string; product: Product | null; packs: number; note: string; /** For the cook's screen. */ hindi?: string; shop?: Ranked[]; each?: Plate };
+export type Plan = { items: Item[]; atHome: string[]; steps: Step[]; paise: number; dish?: string; people?: number; stopped?: string; compare?: string[]; /** Something to say beside the answer. */ notice?: string; /** Limits that changed the answer. */ rules?: string[]; /** AI cost, in paise. */ cost?: number; /** One short question, with answers to tap. */ ask?: Ask };
 export type Tools = {
   needs: (text: string) => Promise<(Needs & { costPaise?: number }) | null>;
   /** One search for all the items at once: a list of results for each query, in the platform's order. */
@@ -84,18 +88,22 @@ const MEAT = /\b(egg|chicken|mutton|fish|prawn|meat|keema)/i;
 const SAID_MEAT = /\b(egg|anda|ande|chicken|murgh|mutton|gosht|fish|machli|machhli|prawn|jhinga|meat|keema|omelette?)|अंड|चिकन|मुर्ग|मटन|मछली|झींगा|कीमा|ऑमलेट|आमलेट/i;
 /** The AI's list, made safe: plain names, once each, no more than a plate can hold, no meat nobody named. */
 export function checked(n: Needs, text: string) {
-  const seen = new Set<string>();
+  const seen = new Map<string, number>(), again = new Map<string, number>();
+  // "Cashew" for the gravy and "raw cashew" for the top are one thing to buy: once, with both amounts.
+  const thing = (name: string) => words(name).filter((w) => !/^(raw|fresh|whole|chopped|sliced|extra)$/.test(w)).join(" ") || name;
   return n.items.flatMap((i) => {
     let name = i.name.replace(/[^a-z ]/gi, " ").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 30);
     // Water comes from the tap.
-    if (!name || /^((hot|warm|cold|drinking) )?water$/.test(name) || seen.has(name) || !(i.amount > 0) || (MEAT.test(name) && !SAID_MEAT.test(`${text} ${n.dish}`))) return [];
-    seen.add(name);
+    if (!name || /^((hot|warm|cold|drinking) )?water$/.test(name) || !(i.amount > 0) || (MEAT.test(name) && !SAID_MEAT.test(`${text} ${n.dish}`))) return [];
+    const key = `${thing(name)} ${i.unit}`;
+    if (seen.has(thing(name))) { if (seen.get(key)) again.set(key, (again.get(key) ?? 0) + i.amount); return []; }
+    seen.set(thing(name), 1).set(key, 1);
     // Shown to the cook, so only Hindi letters get through.
     const hindi = /^[\u0900-\u097F ]+$/.test(i.hindi?.trim() ?? "") ? i.hindi!.trim() : undefined;
     // In a dish, turmeric is the powder: the shop lists the fresh root first.
     if (name.toLowerCase() === "turmeric") name = "turmeric powder";
-    return [{ ...i, name, hindi, staple: STAPLE.test(name), amount: Math.min(i.amount, most(name, i.unit)) }];
-  }).slice(0, LIMITS.items);
+    return [{ ...i, name, hindi, staple: STAPLE.test(name), key }];
+  }).map(({ key, ...i }) => ({ ...i, amount: Math.min(i.amount + (again.get(key) ?? 0), most(i.name, i.unit)) })).slice(0, LIMITS.items);
 }
 
 export async function cook(text: string, tools: Tools, now: () => number = () => performance.now()): Promise<Plan> {
@@ -107,11 +115,13 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   };
   if (text.length > LIMITS.words) return { ...plan, stopped: "That is too long. Say the dish and for how many." };
 
+  if (WORLD.test(text) && !read(text).some((c) => c.productId)) return { ...plan, stopped: ONLY_GROCERY };
   const needs = await step("AI", "Work out what is needed", () => tools.needs(text).catch(() => null), (n) => (n ? `${n.items.length} ingredients` : "the AI didn't answer"));
   if (!needs) return { ...plan, stopped: "I couldn't work out the dish just now. Nothing was added." };
+  if (madeUpGuests(needs.dish, text)) return { ...plan, stopped: ONLY_GROCERY };
   // An occasion is not a recipe: one pack of each, and tea or sugar are part of the shopping.
   const party = occasion(text);
-  const people = Math.min(LIMITS.people, Math.max(1, Math.round(headcount(text) ?? tools.people ?? needs.people ?? 4)));
+  const people = Math.min(LIMITS.people, Math.max(1, Math.round(table(text) ?? tools.people ?? needs.people ?? 4)));
   const list = checked(needs, text), buy = list.filter((i) => party || !i.staple);
   // What she named herself is on the list, whether or not the AI repeated it.
   if (party) for (const c of read(text)) {
@@ -119,7 +129,7 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
     if (name && !buy.some((i) => isThe(name, i.name) || isThe(i.name, name))) buy.unshift({ name, amount: 1, unit: "piece", hindi: P[c.productId!].h as string, staple: false });
   }
   plan.dish = needs.dish.replace(/[^\p{L}\p{M} ]/gu, "").trim();
-  plan.people = party ? (headcount(text) ?? undefined) : people;
+  plan.people = party ? (table(text) ?? undefined) : people;
   plan.cost = needs.costPaise;
   plan.atHome = list.filter((i) => !party && i.staple).map((i) => i.name);
   // The AI listing nothing at all means nothing here was about shopping.
@@ -128,7 +138,7 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   if (plan.atHome.length) rules.push(`Left out what a kitchen usually has: ${plan.atHome.join(", ")}`);
   const dropped = needs.items.filter((i) => MEAT.test(i.name) && !list.some((l) => l.name === i.name.toLowerCase().trim())).map((i) => i.name);
   if (dropped.length) rules.push(`Took out meat or egg nobody named: ${dropped.join(", ")}`);
-  if (tools.people && !party && !headcount(text)) rules.push(`Sized for the household of ${tools.people}`);
+  if (tools.people && !party && !table(text)) rules.push(`Sized for the household of ${tools.people}`);
   const capped = party ? [] : buy.filter((i) => needs.items.some((n) => n.name.toLowerCase().trim() === i.name && n.amount > i.amount)).map((i) => i.name);
   if (capped.length) rules.push(`Held to a plate's worth: ${capped.join(", ")}`);
 
@@ -152,9 +162,12 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
       // Say how many of the shop's own results were passed over, wrong ones included.
       const passed = line?.product ? all.indexOf(line.product) : 0;
       const note = !line ? "no match in the shop's results" : mine && line.product === mine ? "your usual brand" : !line.product || line.note === "check the pack size" ? line.note : passed ? `skipped ${passed} above it` : (size(line.product.pack, "g")?.n ?? 0) >= 1000 && !party && i.unit !== "g" ? "a big pack: check it" : "";
-      plan.items.push({ id: i.name, name: i.name, hindi: i.hindi, dish: plan.dish!, product: line?.product ?? null, packs: line?.packs ?? 0, note, shop: ranked(all, line?.product ?? null, fits) });
+      // Two names that end at the same pack are one line.
+      const twin = line?.product && plan.items.find((x) => x.product?.variantId === line.product!.variantId);
+      if (twin) { twin.packs = Math.max(twin.packs, line!.packs); return; }
+      plan.items.push({ id: i.name, name: i.name, hindi: i.hindi, dish: plan.dish!, product: line?.product ?? null, packs: line?.packs ?? 0, note, shop: ranked(all, line?.product ?? null, fits), ...(!party && { each: { n: i.amount, unit: i.unit, ...(i.also && { also: i.also }) } }) });
     });
     plan.paise = plan.items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0);
-  }, () => `${plan.items.filter((x) => x.product).length} of ${buy.length} found`);
+  }, () => `${plan.items.filter((x) => x.product).length} of ${plan.items.length} found`);
   return plan;
 }

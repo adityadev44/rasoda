@@ -65,7 +65,7 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
     setTimes(got.ms ? (got.ms - (got.firstMs ?? got.ms) > 200 ? `First answer in ${secs(got.firstMs)} s, finished in ${secs(got.ms)} s` : `Answered in ${secs(got.ms)} s`) : "");
     // The question is already the message.
     if (got.stopped) return setMsg(got.stopped);
-    if (got.compare) return setVersus(got);
+    if (got.compare) { setMsg(got.notice ?? ""); return setVersus(got); }
     const lines = got.items.filter((i) => i.product), missing = got.items.filter((i) => !i.product && i.note !== "not searched").map((i) => i.name), unasked = got.items.filter((i) => i.note === "not searched").map((i) => i.name);
     // One list until it has gone into the cart: a new note or dish adds to it.
     const before = sent.current ? [] : now.current;
@@ -75,12 +75,12 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
     if (got.lane === "usual" && !before.length) setTitle("Your usual");
     if (fromCook) { setCook(fromCook); setTape(voice); }
     if (got.dish || fromCook) setVersus(null);
-    setMsg([missing.length ? `Not found: ${missing.join(", ")}.` : "", unasked.length ? `The shop is limiting searches, so these weren't looked up: ${unasked.join(", ")}. Say it again later.` : ""].filter(Boolean).join(" "));
+    setMsg([got.notice ?? "", missing.length ? `Not found: ${missing.join(", ")}.` : "", unasked.length ? `The shop is limiting searches, so these weren't looked up: ${unasked.join(", ")}. Say it again later.` : ""].filter(Boolean).join(" "));
   }
   const run = async (said: string) => {
     if (!said.trim()) return;
     setState("working"); setMsg(""); setHeard(said); setComing([]); setQuick(null); setQuestion(undefined);
-    try { take(await ask(shop, said, now.current.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people })), { listed: setComing, quick: setQuick }, family)); }
+    try { take(await ask(shop, said, now.current.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people, each: l.each })), { listed: setComing, quick: setQuick }, family)); }
     catch (e) { setMsg(`${e instanceof Error ? e.message : "That didn't work"}.`); }
     setComing([]); setState("idle");
   };

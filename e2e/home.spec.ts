@@ -15,7 +15,7 @@ const mic = "बोलिए", again = "कुछ और बोलिए", sent 
 test("link Rashi, get her list, order, delivered, past orders, then lose the phone and come back", async ({ browser }) => {
   test.setTimeout(120_000);
   const owner = await phone(browser), cook = await phone(browser, ["dahi, paneer aur aloo chahiye", "doodh khatam"]);
-  await owner.goto("/");
+  await owner.goto("/first");
   await tap(owner, "Menu");
   await tap(owner, /Add Rashi's phone/);
   const link = await owner.getByText(/\/cook\?h=r-/).innerText();
@@ -54,7 +54,7 @@ test("link Rashi, get her list, order, delivered, past orders, then lose the pho
 
 test("opened while the connection is dead: her own home comes by itself when it's back, and Rashi's list too", async ({ browser }) => {
   const owner = await phone(browser), cook = await phone(browser, ["dahi khatam"]);
-  await owner.goto("/");
+  await owner.goto("/first");
   const home = await homeOf(owner);
   await tap(owner, /^Add Milk$/);
   await sees(owner, "Order ₹521");
@@ -74,7 +74,7 @@ test("opened while the connection is dead: her own home comes by itself when it'
 
 test("a replaced link stops working at once, and the new one works", async ({ browser }) => {
   const owner = await phone(browser), old = await phone(browser, ["dal khatam"]), next = await phone(browser, ["dal khatam"]);
-  await owner.goto("/");
+  await owner.goto("/first");
   await tap(owner, "Menu");
   await tap(owner, /Add Rashi's phone/);
   const first = await owner.getByText(/\/cook\?h=r-/).innerText();
@@ -94,7 +94,7 @@ test("a replaced link stops working at once, and the new one works", async ({ br
 
 test("Rashi's link can't open Kokilaben's home, read her orders or place one", async ({ browser, request, baseURL }) => {
   const owner = await phone(browser);
-  await owner.goto("/");
+  await owner.goto("/first");
   await tap(owner, "Menu"); await tap(owner, /Add Rashi's phone/);
   const code = new URL(await owner.getByText(/\/cook\?h=r-/).innerText()).searchParams.get("h")!;
   const statuses = await Promise.all([
@@ -109,7 +109,7 @@ test("Rashi's link can't open Kokilaben's home, read her orders or place one", a
 
 test("two of her phones: the one used last wins, and neither breaks", async ({ browser }) => {
   const one = await phone(browser), two = await phone(browser);
-  await one.goto("/");
+  await one.goto("/first");
   await tap(one, "Add Milk");
   await sees(one, "Order ₹521");
   await one.waitForTimeout(1800);
@@ -124,7 +124,7 @@ test("two of her phones: the one used last wins, and neither breaks", async ({ b
 
 test("a refresh in the middle of a slow save loses nothing", async ({ browser }) => {
   const one = await phone(browser);
-  await one.goto("/");
+  await one.goto("/first");
   const home = await homeOf(one);
   await tap(one, "Add Milk");
   await one.waitForTimeout(1800);
@@ -154,7 +154,7 @@ test("a refresh in the middle of a slow save loses nothing", async ({ browser })
 
 test("stock runs out, and Undo puts it back", async ({ browser, request, baseURL }) => {
   const owner = await phone(browser);
-  await owner.goto("/");
+  await owner.goto("/first");
   const home = await homeOf(owner);
   const buy = (n: number, packs: number) => request.post(`${baseURL}/api/order`, { data: { id: `order-000${n}`, home, lines: [{ productId: "milk", packs }], expectedTotal: packs * 66 } });
   for (const n of [1, 2, 3, 4]) expect((await buy(n, 10)).status()).toBe(200);
@@ -171,7 +171,7 @@ test("stock runs out, and Undo puts it back", async ({ browser, request, baseURL
 
 for (const width of [320, 390, 1280]) test(`the Menu fits, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: width < 400 ? 568 : 844 });
-  await page.goto("/");
+  await page.goto("/first");
   for (const [open, ready] of [[/Add Rashi's phone/, "Waiting for Rashi to open it."], [/Past orders/, "No orders yet."], [/Open on another phone/, "Copy the link"], [/^Start over/, "Yes, start over"]] as const) {
     await tap(page, "Menu"); await tap(page, open); await sees(page, ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

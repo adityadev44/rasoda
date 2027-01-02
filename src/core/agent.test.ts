@@ -110,3 +110,18 @@ test("chat beside a real item still shops for the item", () => {
   assert.equal(got.lane, "search");
   assert.deepEqual(got.lane === "search" && got.wants.map((w) => [w.query, w.amount, w.unit]), [["Milk", 1, "l"]]);
 });
+
+test("one thing under two names is bought once, with both amounts", () => {
+  const got = checked(dish(need("cashew", 4), need("raw cashew", 3), need("fresh cream", 20, "ml"), need("coriander leaves", 3), need("green chilli", 2)), "paneer butter masala");
+  assert.deepEqual(got.map((i) => [i.name, i.amount]), [["cashew", 7], ["fresh cream", 20], ["coriander leaves", 3], ["green chilli", 2]]);
+});
+test("for four beats the household's size", async () => {
+  const plan = await cook("paneer butter masala for four", { ...tools(dish(need("paneer", 80)), { paneer: shop("Amul Paneer", "200 g", 10000) }), people: 5 });
+  assert.equal(plan.people, 4);
+});
+
+test("a question about the world never becomes a list, whatever the AI says", async () => {
+  const guests = tools({ ...dish(need("tea", 5), need("milk", 100, "ml")), dish: "guests for tea" }, { milk: shop("Amul Milk", "1 L", 6000), tea: shop("Tata Tea", "250 g", 9000) });
+  for (const said of ["who is the prime minister", "where is Paris", "tell me a joke", "capital of France"]) assert.equal((await cook(said, guests)).stopped, ONLY_GROCERY, said);
+  assert.equal((await cook("chai ke saath mehmaan aa rahe hain", guests)).stopped, undefined);
+});

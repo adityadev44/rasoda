@@ -7,7 +7,7 @@ import { button, hindiVoice, recogniser, sees, spoken, tap } from "./helpers";
 const mic = "बोलिए", again = "कुछ और बोलिए", SENT = "कोकिलाबेन को भेज दिया।";
 
 test("the store button takes away as well as adds", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "One less Paneer");
   await sees(page, "Order ₹360");
   await tap(page, "One more Paneer");
@@ -61,7 +61,7 @@ test("two phones: Rashi sees the list as it is, and takes off what she added by 
 test("on /both her next list adds to the one on her screen", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await recogniser(page, ["shimla mirch khatam", "shimla mirch galti se add kar diya tha, woh hata do"]);
-  await page.goto("/both");
+  await page.goto("/first/both");
   await tap(page, again);
   await sees(page, "अभी की लिस्ट");
   await expect(button(page, /^Capsicum,/)).toBeVisible({ timeout: 12_000 });

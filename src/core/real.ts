@@ -1,5 +1,5 @@
 /* A real platform's search results, and what our code may do with them: never re-order them. */
-import { asksToRemove, occasion } from "./intent";
+import { asksToRemove, occasion, priceLimit } from "./intent";
 import { z } from "zod";
 import { P } from "./catalogue";
 import type { Change } from "./changes";
@@ -50,6 +50,9 @@ function detailed(text: string, wants: Want[], heard: string[]) {
 /** The fast lane: items plainly named, read by code with no AI. Anything else is for the agent. */
 export function route(text: string): { lane: "search"; wants: Want[] } | { lane: "agent"; why: string } | { lane: "compare"; why: string } {
   if (ASK.test(text)) return { lane: "compare", why: "a question, no AI" };
+  // "Paneer under ₹200" is a choice between packs of one thing.
+  const limit = priceLimit(text);
+  if (limit) { const plainly = route(limit.rest); return plainly.lane === "search" && plainly.wants.length === 1 ? { lane: "compare", why: "one item with a price limit, no AI" } : plainly; }
   if (asksToRemove(text)) return { lane: "agent", why: "a change to the cart" };
   if (occasion(text)) return { lane: "agent", why: "an occasion" };
   if (asksForDish(text) || DISH.test(text.trim())) return { lane: "agent", why: "a dish" };
@@ -77,7 +80,9 @@ export function choose(want: Want, found: Product[]): Line {
   const exact = need ? stocked.find((p) => { const s = size(p.pack, need.kind); return s?.kind === need.kind && s.n === need.n; }) : undefined;
   // A pack over three times what is needed gives way to the next one down the list that isn't.
   const sized = (p: Product) => (need ? size(p.pack, need.kind) : null), huge = (p: Product) => { const s = sized(p); return !!s && s.kind === need!.kind && s.n > 3 * need!.n; };
-  const fits = need && huge(stocked[0]) ? stocked.find((p) => sized(p)?.kind === need.kind && !huge(p)) : undefined;
+  const fits = need && huge(stocked[0]) ? stocked.find((p) => sized(p)?.kind === need.kind && !huge(p))
+    // All of them too big: the smallest, or four people get a bigger bag than six.
+    ?? stocked.filter((p) => sized(p)?.kind === need.kind).reduce((a, b) => (sized(b)!.n < sized(a)!.n ? b : a)) : undefined;
   const count = (p: Product) => { const s = sized(p); return s && s.kind === need!.kind ? Math.ceil(need!.n / s.n) : Infinity; };
   let product = exact ?? fits ?? stocked[0];
   if (need && sized(product)?.kind === need.kind && count(product) > 10) product = stocked.find((p) => count(p) <= 10) ?? product;

@@ -4,7 +4,7 @@ import { button, recogniser, sees, tap, type, typeInstead } from "./helpers";
 /* What the app does, with nothing mocked except where a test says so. The design is checked in design.spec.ts. */
 
 test("a refresh comes back to the same screen, and Start over clears it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Toor dal, 1 kg/);
   await tap(page, /more/i);
   await sees(page, "Order ₹625");
@@ -34,13 +34,13 @@ test("a refresh comes back to the same screen, and Start over clears it", async 
 });
 
 test("the date is today's in India", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   const now = new Date(Date.now() + 5.5 * 3_600_000);
   await sees(page, `${now.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${now.getUTCDate()} ${now.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })}`);
 });
 
 test("search, add, remove", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await page.getByRole("searchbox").fill("milk");
   await expect(page.getByRole("button", { name: /^Add / })).toHaveCount(2); // 1 L and 500 ml
   await tap(page, "Add Milk");
@@ -55,7 +55,7 @@ test("two quick taps make one order, and a lost network lets her try again", asy
   const ids: string[] = [];
   let down = true;
   await page.route("**/api/order", async (r) => { ids.push(r.request().postDataJSON().id); if (down) return r.abort(); await new Promise((f) => setTimeout(f, 400)); return r.continue(); });
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await expect.poll(() => ids.length).toBe(1);
   await page.waitForTimeout(200);
@@ -68,13 +68,13 @@ test("two quick taps make one order, and a lost network lets her try again", asy
 
 test("a changed price is shown, and nothing is ordered until she taps again", async ({ page }) => {
   await page.route("**/api/order", (r) => r.fulfill({ status: 409, json: { lines: [{ productId: "dal", packs: 1, price: 180 }, { productId: "paneer", packs: 3, price: 95 }], total: 465 } }), { times: 1 });
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await sees(page, "Order ₹465");
 });
 
 test("a silent order that fails asks her instead", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await tap(page, "Yes, send it");
   await page.route("**/api/order", (r) => r.abort());
@@ -85,7 +85,7 @@ test("a silent order that fails asks her instead", async ({ page }) => {
 for (const words of ["Paneer hata do, dahi daal do", "पनीर हटा दो दही डाल दो"]) {
   test(`the browser hears "${words}"`, async ({ page }) => {
     await recogniser(page, [words]);
-    await page.goto("/");
+    await page.goto("/first");
     await tap(page, /Change anything/);
     await sees(page, "Listening. Tap when you finish.");
     // No second tap: it stops by itself after 2 quiet seconds.
@@ -105,7 +105,7 @@ for (const words of ["Paneer hata do, dahi daal do", "पनीर हटा द
 
 test("silence says so, and goes back to ready", async ({ page }) => {
   await recogniser(page, []);
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await page.waitForTimeout(400);
   await tap(page, /Listening/);
@@ -116,7 +116,7 @@ test("silence says so, and goes back to ready", async ({ page }) => {
 
 test("a refused microphone opens the text box", async ({ page }) => {
   await recogniser(page, [], "not-allowed");
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await sees(page, "Type it instead.");
   await page.getByPlaceholder(/Paneer hata do/).fill("paneer hata do, dahi daal do");
@@ -127,7 +127,7 @@ test("a refused microphone opens the text box", async ({ page }) => {
 test("a browser that can't listen opens the text box", async ({ page }) => {
   await page.route("**/api/voice", (r) => r.fulfill({ json: { hear: "browser", speak: "browser" } }));
   await page.addInitScript(() => { const w = window as unknown as Record<string, unknown>; w.SpeechRecognition = w.webkitSpeechRecognition = undefined; });
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await sees(page, "Type it instead.");
 });
@@ -135,7 +135,7 @@ test("a browser that can't listen opens the text box", async ({ page }) => {
 test("over the limit, or with voice down, the text box says so", async ({ page }) => {
   await page.route("**/api/voice", (r) => r.fulfill({ json: { hear: "server", speak: "browser" } }));
   await page.route("**/api/transcribe", (r) => r.fulfill({ status: 429, json: { error: "limit" } }));
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await page.waitForTimeout(600);
   await tap(page, /Listening/);
@@ -150,7 +150,7 @@ test("a recording stops by itself, is sent as sound, and lets the microphone go"
   });
   let sent = "";
   await page.route("**/api/transcribe", (r) => { sent = r.request().headers()["content-type"]; return r.fulfill({ json: { text: "dal do kilo kar do", seconds: 1, costPaise: 5, model: "test-model" } }); });
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await page.waitForTimeout(700);
   await tap(page, /Listening/);
@@ -161,7 +161,7 @@ test("a recording stops by itself, is sent as sound, and lets the microphone go"
 
 test("with no card open, voice starts Your cart", async ({ page }) => {
   await recogniser(page, ["Ek litre doodh, aur bread"]);
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await sees(page, "Dal and paneer are on the way.");
   await tap(page, "Say what you need");
@@ -174,13 +174,13 @@ test("with no card open, voice starts Your cart", async ({ page }) => {
 test("the server can't be reached: the words are still read", async ({ page }) => {
   await recogniser(page, ["dal hata do"]);
   await page.route("**/api/interpret", (r) => r.abort());
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, /Change anything/);
   await sees(page, "Order ₹285");
 });
 
 test("the walkthrough note, once", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Not now");
   await page.goto("/?note=cashews");
   await sees(page, "New for your home");
@@ -197,14 +197,14 @@ test("something the store doesn't have is named, and the rest still works", asyn
   const item = { action: "add", productId: null, heard: "hing", amount: 12, unit: null, people: null };
   await typeInstead(page);
   await page.route("**/api/interpret", (r) => r.fulfill({ json: { source: "ai", model: "stand-in", costPaise: 1, changes: [item, { ...item, productId: "milk", heard: "milk", amount: 2, unit: "l" }] } }));
-  await page.goto("/");
+  await page.goto("/first");
   await type(page, "Add a dozen hing and two litres of milk");
   await sees(page, "We don't have hing yet.");
   await sees(page, "Milk, 2 L");
 });
 test("a number of people sets the paneer, and doesn't add to it", async ({ page }) => {
   await typeInstead(page);
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await sees(page, "on the way");
   await tap(page, "Add Paneer");
@@ -214,7 +214,7 @@ test("a number of people sets the paneer, and doesn't add to it", async ({ page 
   await sees(page, "Order ₹190");
 });
 test("the first note says which models read it earlier, and the cost", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   await tap(page, "Order ₹455");
   await tap(page, "How AI made this order");
   await sees(page, /Rashi's note was read earlier\. saaras:v4 heard it and sarvam-105b understood it, for ₹\d+\.\d\d\./);

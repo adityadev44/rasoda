@@ -10,7 +10,7 @@ const listed = (page: Page, voice: "server" | "browser") => page.route("**/api/v
 test("someone else's yes is never a yes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await recogniser(page, ["Bhaiya ne haan bola hai, do kilo kaju"]);
-  await page.goto("/both");
+  await page.goto("/first/both");
   await tap(page, "Order ₹455");
   await tap(page, "Yes, send it");
   await tap(page, "कुछ और बोलिए");
@@ -21,7 +21,7 @@ test("someone else's yes is never a yes", async ({ page }) => {
 
 test("no network: nothing is lost and nothing is blank", async ({ page, context }) => {
   await listed(page, "server");
-  await page.goto("/");
+  await page.goto("/first");
   await page.waitForLoadState("networkidle");
   await context.setOffline(true);
   await tap(page, /Change anything/);
@@ -56,7 +56,7 @@ test("a recording is sent at 25 seconds", async ({ page }) => {
   await listed(page, "server");
   let at = 0;
   await page.route("**/api/transcribe", (r) => { at = Date.now(); return r.fulfill({ status: 422, json: { error: "nothing_heard" } }); });
-  await page.goto("/");
+  await page.goto("/first");
   const from = Date.now();
   await tap(page, /Change anything/); // The test microphone beeps every second, so it never goes quiet.
   await expect.poll(() => at, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -89,7 +89,7 @@ for (const width of [320, 375, 390, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: width < 400 ? 568 : 844 });
     await hindiVoice(page);
     await recogniser(page, ["dal, paneer, dahi, aloo, tamatar khatam"]);
-    await page.goto("/");
+    await page.goto("/first");
     await fits(page, "card");
     await tap(page, /Toor dal, 1 kg/); await fits(page, "open item");
     await tap(page, "Not now"); await fits(page, "waiting");
@@ -108,13 +108,13 @@ for (const width of [320, 375, 390, 430, 768, 1280]) {
     // Five things: she gets 10 seconds to check them, not 5.
     await expect(page.getByText("कोकिलाबेन को भेज दिया।").first()).toBeVisible({ timeout: 20_000 }); await fits(page, "cook sent");
     await expect(button(page, "कुछ और बोलिए")).toBeInViewport({ ratio: 0.99 });
-    await page.goto("/both"); await fits(page, "both");
+    await page.goto("/first/both"); await fits(page, "both");
     expect(errors).toEqual([]);
   });
 }
 
 test("a whole order with only the keyboard", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/first");
   const press = async (name: string | RegExp) => {
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press("Tab");

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { rescale } from "./intent";
 import { choose, products, route, size } from "./real";
 
 const raw = (name: string, packSize: string, price = 10000, more = {}) => ({ name, packSize, price, availableQuantity: 20, isAd: false, productVariantId: name, storeProductId: name, ...more });
@@ -49,7 +48,11 @@ test("a pack sold by weight with no size stated is not passed over", () => {
   assert.equal(choose({ query: "tomato", amount: 480, unit: "g" }, products([raw("Roma", "Per LB"), raw("Chutney", "283 g")])).product?.name, "Roma");
 });
 
-test("a different table is told from a new request", () => {
-  for (const [said, n] of [["make it for eight", 8], ["for 6 people", 6], ["ab 8 log hain", 8], ["we are 5 now", 5]] as const) assert.equal(rescale(said), n, said);
-  for (const said of ["rajma chawal for 3", "2", "add 1 litre milk", "eight eggs"]) assert.equal(rescale(said), null, said);
+test("one item with a price limit is a choice between packs", () => {
+  for (const said of ["paneer under ₹200", "show me paneer under 200", "200 rupaye se kam paneer"]) assert.equal(route(said).lane, "compare", said);
+  assert.equal(route("milk and bread under 500").lane, "search");
+});
+
+test("when every pack is too big, the smallest", () => {
+  assert.equal(choose({ query: "onion", amount: 240, unit: "g" }, products([raw("Five", "5 Lb"), raw("Two", "2 Lb")])).product?.name, "Two");
 });

@@ -1,29 +1,12 @@
-import { after } from "next/server";
-import { indiaDay } from "@/core/dates";
-import { codeIn } from "@/core/messages";
-import { BadLink } from "@/live/BadLink";
-import { Owner } from "@/live/Owner";
-import { warmDb } from "@/server/db";
-import { warm } from "@/server/redis";
-
-export const dynamic = "force-dynamic";
+import { redirect } from "next/navigation";
+import First from "./first/page";
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
-// Someone coming back should see their own screen at once, not the first card for a moment. This runs before anything is drawn.
-const WAIT = `(function(){try{var h=new URLSearchParams(location.search).get("h");h=h?h.trim().toLowerCase():localStorage.getItem("rasoda:home");if(h&&(new URLSearchParams(location.search).get("h")||localStorage.getItem("rasoda:"+h))){var s=document.createElement("style");s.id="rasoda-wait";s.textContent="body{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},3000)}}catch(e){}})()`;
-
-/** Kokilaben, the owner. `?h=CODE` links two phones. */
+/** The main link opens the real shop. Links already sent to a phone carry `?h=CODE`, and still open the first version. */
 export default async function Page({ searchParams }: { searchParams: Query }) {
   const { h, note } = await searchParams;
-  const code = codeIn(h);
-  if (code === null || code?.startsWith("r-")) return <BadLink />;
-  after(warm);
-  after(warmDb);
-  return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: WAIT }} />
-      <Owner today={indiaDay()} code={code} note={note === "cashews" ? "cashews" : undefined} />
-    </>
-  );
+  // The note's page takes the note out of its address, so it needs one of its own to come back to.
+  if (h === undefined) redirect(typeof note === "string" ? `/first?note=${encodeURIComponent(note)}` : "/shop");
+  return <First searchParams={searchParams} />;
 }

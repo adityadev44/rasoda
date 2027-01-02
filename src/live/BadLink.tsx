@@ -15,7 +15,7 @@ export function BadLink({ cook }: { cook?: boolean }) {
     <main style={page("#1D3FB8", "#FFFFFF")}>
       <h1 style={{ margin: 0, fontSize: 28, lineHeight: "34px", fontWeight: 700 }}>This link doesn&apos;t work</h1>
       <p style={{ margin: 0, fontSize: 17, lineHeight: "24px", maxWidth: 340 }}>Check that you copied all of it.</p>
-      <a href="/" style={{ display: "grid", placeItems: "center", minHeight: 52, padding: "0 24px", borderRadius: 14, background: "#FFFFFF", color: "#1D3FB8", fontSize: 18, fontWeight: 700, textDecoration: "none" }}>Open Rasoda</a>
+      <a href="/first" style={{ display: "grid", placeItems: "center", minHeight: 52, padding: "0 24px", borderRadius: 14, background: "#FFFFFF", color: "#1D3FB8", fontSize: 18, fontWeight: 700, textDecoration: "none" }}>Open Rasoda</a>
     </main>
   );
 }
