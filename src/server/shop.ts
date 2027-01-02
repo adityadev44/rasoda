@@ -203,7 +203,7 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
     if (!asked.length) result = { items: [], atHome: [], paise: 0, steps: [], stopped: "Tell me what to compare, such as \"which atta\"." };
     else {
       const found = await search(asked, store), rows = compare(asked, found);
-      result = { compare: asked, atHome: [], paise: 0, stopped: rows.length ? undefined : "The shop's results had nothing by that name.",
+      result = { compare: asked, atHome: [], paise: 0, stopped: rows.length ? undefined : "The shop's results had nothing by that name. I only help with grocery shopping.",
         items: rows.map((r) => ({ id: r.product.variantId, name: r.asked, dish: "", product: r.product, packs: 1, note: r.note, shop: ranked(found[asked.indexOf(r.asked)] ?? [], r.product, () => true) })),
         steps: [{ by: "Shop search", name: "Search for each one", ms: Math.round(performance.now() - t2), detail: `${rows.length} to compare, prices worked out by code` }] };
     }

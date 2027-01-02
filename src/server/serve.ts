@@ -2,7 +2,7 @@
    then what will be shopped for, then the finished list. */
 import { z } from "zod";
 import { rescale } from "../core/intent";
-import { route } from "../core/real";
+import { DISH, route } from "../core/real";
 import { fail, read } from "./http";
 import { addToCart, quick, shop, type Store } from "./shop";
 import { warm } from "./redis";
@@ -32,7 +32,7 @@ export async function serve(req: Request, store: Store) {
       try {
         const first = route(body.text), phrase = phraseFor(body.text);
         // The shop's search never waits for the AI. A failure here changes nothing else.
-        const early = first.lane === "agent" && first.why === "a dish" && !rescale(body.text) && phrase.length > 2 ? quick(phrase, store).then((products) => { if (open && products.length) send({ quick: { phrase, products } }); }).catch(() => {}) : null;
+        const early = first.lane === "agent" && first.why === "a dish" && DISH.test(body.text.trim()) && !rescale(body.text) && phrase.length > 2 ? quick(phrase, store).then((products) => { if (open && products.length) send({ quick: { phrase, products } }); }).catch(() => {}) : null;
         const got = await shop(body.text, body.cart, (listed) => send({ listed }), store);
         await early;
         send({ got });

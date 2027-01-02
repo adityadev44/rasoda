@@ -27,7 +27,7 @@ export function size(text: string, kind?: Size["kind"]): Size | null {
 /** A question or a wish, not an order: "which atta", "sasta wala". */
 const ASK = /\b(kaun ?sa|kaunsi|konsa|which|best|compare|better|sasta|sasti|cheaper|cheapest|sabse ach+a|chahiye kya)\b|\b(vs|versus)\b| (ya|or) |कौन|सस्त|सबसे अच्छ| या /i;
 /** "Paneer butter masala for six" names a dish without saying "make". */
-const DISH = /\b((bhindi|chole|chana|aloo|egg|anda|mushroom|kadai|baingan) masala|rajma chawal|chole bhature|dal (makhani|tadka|fry)|aloo gobi|butter masala|tikka masala|paneer masala|matar paneer|palak paneer|sabzi|sabji|curry|kheer|halwa|biryani|pulao|sambar|rasam|paratha|raita|for (\d+|two|three|four|five|six|seven|eight|nine|ten)( people)?$|\d+ (people|log)( ke liye)?)\b|सब्ज़ी|सब्जी|खीर|हलवा|बिरयानी|पुलाव|सांभर/i;
+export const DISH = /\b((bhindi|chole|chana|aloo|egg|anda|mushroom|kadai|baingan) masala|rajma chawal|chole bhature|dal (makhani|tadka|fry)|aloo gobi|butter masala|tikka masala|paneer masala|matar paneer|palak paneer|sabzi|sabji|curry|kheer|halwa|biryani|pulao|sambar|rasam|paratha|raita|for (\d+|two|three|four|five|six|seven|eight|nine|ten)( people)?$|\d+ (people|log)( ke liye)?)\b|सब्ज़ी|सब्जी|खीर|हलवा|बिरयानी|पुलाव|सांभर/i;
 export type Want = { query: string; amount: number | null; unit: Change["unit"]; /** A brand or kind she said with it: "organic", "amul". */ extra?: string };
 const JOINED = /[,.;!?।|\n]+|\s(?:aur|and|phir|और|तथा)\s/i;
 const FILLER = /^(please|pls|thanks|ok|okay|haan|accha|achha|theek|bas|bhi|didi|hello|hi|kuch|sab|that|it|yeh|woh)( \S+)?$/i;

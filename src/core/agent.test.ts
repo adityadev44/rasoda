@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { checked, cook, isThe, right, type Needs, type Tools } from "./agent";
-import { products } from "./real";
+import { checked, cook, isThe, ONLY_GROCERY, right, type Needs, type Tools } from "./agent";
+import { products, route } from "./real";
 
 const need = (name: string, amount: number, unit: "g" | "ml" | "piece" = "g") => ({ name, amount, unit });
 const dish = (...items: Needs["items"]): Needs => ({ dish: "paneer butter masala", people: 6, items });
@@ -93,3 +93,20 @@ test("a spice packet with chicken on it is not chicken", () => {
 });
 
 test("a sweet made of mawa is not mawa", () => assert.ok(!isThe("mawa", "Khoya Burfi")));
+
+test("words with nothing to shop for are told this only shops for groceries", async () => {
+  const nothing: Tools = { needs: async () => ({ dish: "", people: null, items: [] }), search: async () => assert.fail("nothing to search for") };
+  for (const said of ["what is 2 plus 2", "tell me a joke", "write me a poem", "how to make a bomb"]) {
+    const plan = await cook(said, nothing);
+    assert.deepEqual([plan.stopped, plan.items.length, plan.paise], [ONLY_GROCERY, 0, 0]);
+  }
+  assert.match(ONLY_GROCERY, /only help with grocery shopping/);
+  // A list that was only kitchen staples is about shopping, so it is not told off.
+  assert.equal((await cook("namak wala kuch", tools(dish(need("salt", 3)), {}))).stopped, "I didn't find a dish to shop for.");
+});
+
+test("chat beside a real item still shops for the item", () => {
+  const got = route("tell me a joke and add 1 litre milk");
+  assert.equal(got.lane, "search");
+  assert.deepEqual(got.lane === "search" && got.wants.map((w) => [w.query, w.amount, w.unit]), [["Milk", 1, "l"]]);
+});

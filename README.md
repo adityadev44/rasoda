@@ -109,6 +109,11 @@ Details and speeds are in [`docs/AI.md`](docs/AI.md). "How AI made this order" i
 
 The public shop limits how often it can be searched. `node scripts/eval-shop.mjs` types what a first-time visitor might and says which answers are wrong. `node scripts/warm-shop.mjs` asks it slowly for everyday items, so that saved answers are there when it refuses.
 
+## When something is down
+The status page is [`/shop/status`](https://rasoda-olive.vercel.app/shop/status). To be told without opening it, [a GitHub workflow](.github/workflows/health.yml) asks the live app every hour, tries once more after 30 seconds if anything is wrong, and fails the run if it still is. GitHub then emails the owner. To check by hand, run `node scripts/health.mjs`, or start the "health" workflow from the Actions tab.
+
+Its limits: an outage can go unnoticed for an hour or more, because GitHub can start scheduled runs late or skip them, and it turns schedules off in a public repo after 60 days with no activity. The email depends on the GitHub account's notification settings, and goes to whoever last changed the schedule. It tries the shop search, the AI that reads requests and the voice that speaks. For hearing it only sees that a key is set, and it does not check the database, the link between phones or Zepto. A shop that is only limiting searches also counts as down, even if saved answers are still shown.
+
 ## Run it
 ```
 npm ci

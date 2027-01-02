@@ -13,6 +13,8 @@ export const Needs = z.object({
   items: z.array(z.object({ name: z.string().max(40), amount: z.number().catch(0), unit: z.enum(["g", "ml", "piece"]).catch("g"), hindi: z.string().max(30).optional().catch(undefined), also: z.string().max(40).optional().catch(undefined) })).max(30),
 });
 export type Needs = z.infer<typeof Needs>;
+/** For words that name nothing to shop for: a joke, a sum, a question about something else. */
+export const ONLY_GROCERY = 'I only help with grocery shopping. Try "paneer butter masala for four". Nothing was added.';
 export type Step = { name: string; ms: number; detail: string; by?: "AI" | "Shop search" | "Code rule" };
 /** What the shop itself returned for one line, in its order. Shown so the handoff can be seen, and to swap. */
 export type Ranked = { product: Product; why: "picked" | "not what was asked" | "out of stock" | "" };
@@ -115,7 +117,8 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   plan.people = party ? (headcount(text) ?? undefined) : people;
   plan.cost = needs.costPaise;
   plan.atHome = list.filter((i) => !party && i.staple).map((i) => i.name);
-  if (!buy.length) return { ...plan, stopped: "I didn't find a dish to shop for." };
+  // The AI listing nothing at all means nothing here was about shopping.
+  if (!buy.length) return { ...plan, stopped: needs.items.length ? "I didn't find a dish to shop for." : ONLY_GROCERY };
   const rules = (plan.rules = ["The AI was shown no prices or stock, and nothing can be ordered"]);
   if (plan.atHome.length) rules.push(`Left out what a kitchen usually has: ${plan.atHome.join(", ")}`);
   const dropped = needs.items.filter((i) => MEAT.test(i.name) && !list.some((l) => l.name === i.name.toLowerCase().trim())).map((i) => i.name);
