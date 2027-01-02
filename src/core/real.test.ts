@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { rescale } from "./intent";
 import { choose, products, route, size } from "./real";
 
 const raw = (name: string, packSize: string, price = 10000, more = {}) => ({ name, packSize, price, availableQuantity: 20, isAd: false, productVariantId: name, storeProductId: name, ...more });
@@ -46,4 +47,9 @@ test("a weight too big for ten small packs takes a bigger one", () => {
 
 test("a pack sold by weight with no size stated is not passed over", () => {
   assert.equal(choose({ query: "tomato", amount: 480, unit: "g" }, products([raw("Roma", "Per LB"), raw("Chutney", "283 g")])).product?.name, "Roma");
+});
+
+test("a different table is told from a new request", () => {
+  for (const [said, n] of [["make it for eight", 8], ["for 6 people", 6], ["ab 8 log hain", 8], ["we are 5 now", 5]] as const) assert.equal(rescale(said), n, said);
+  for (const said of ["rajma chawal for 3", "2", "add 1 litre milk", "eight eggs"]) assert.equal(rescale(said), null, said);
 });

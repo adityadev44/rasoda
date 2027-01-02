@@ -27,7 +27,7 @@ export function size(text: string, kind?: Size["kind"]): Size | null {
 /** A question or a wish, not an order: "which atta", "sasta wala". */
 const ASK = /\b(kaun ?sa|kaunsi|konsa|which|best|compare|better|sasta|sasti|cheaper|cheapest|sabse ach+a|chahiye kya)\b|\b(vs|versus)\b| (ya|or) |कौन|सस्त|सबसे अच्छ| या /i;
 /** "Paneer butter masala for six" names a dish without saying "make". */
-const DISH = /\b(butter masala|tikka masala|paneer masala|matar paneer|palak paneer|sabzi|sabji|curry|kheer|halwa|biryani|pulao|sambar|rasam|paratha|raita|for (\d+|two|three|four|five|six|seven|eight|nine|ten)( people)?$|\d+ (people|log)( ke liye)?)\b|सब्ज़ी|सब्जी|खीर|हलवा|बिरयानी|पुलाव|सांभर/i;
+const DISH = /\b((bhindi|chole|chana|aloo|egg|anda|mushroom|kadai|baingan) masala|rajma chawal|chole bhature|dal (makhani|tadka|fry)|aloo gobi|butter masala|tikka masala|paneer masala|matar paneer|palak paneer|sabzi|sabji|curry|kheer|halwa|biryani|pulao|sambar|rasam|paratha|raita|for (\d+|two|three|four|five|six|seven|eight|nine|ten)( people)?$|\d+ (people|log)( ke liye)?)\b|सब्ज़ी|सब्जी|खीर|हलवा|बिरयानी|पुलाव|सांभर/i;
 export type Want = { query: string; amount: number | null; unit: Change["unit"]; /** A brand or kind she said with it: "organic", "amul". */ extra?: string };
 const JOINED = /[,.;!?।|\n]+|\s(?:aur|and|phir|और|तथा)\s/i;
 const FILLER = /^(please|pls|thanks|ok|okay|haan|accha|achha|theek|bas|bhi|didi|hello|hi|kuch|sab|that|it|yeh|woh)( \S+)?$/i;
@@ -56,11 +56,13 @@ export function route(text: string): { lane: "search"; wants: Want[] } | { lane:
   const heard = read(text);
   if (heard.some((c) => c.action !== "add")) return { lane: "agent", why: "a change to the cart" };
   const named = heard.filter((c) => c.productId || c.heard.trim()), said = named.map((c) => c.heard.trim());
-  const wants: Want[] = named.map((c) => ({ query: c.productId ? P[c.productId].n : c.heard.trim(), amount: c.amount, unit: c.unit }));
+  const wants: Want[] = named.map((c) => ({ query: c.productId && !(/^(namkeen|biscuits)$/i.test(P[c.productId].n) && /^[a-z -]+$/i.test(c.heard.trim())) ? P[c.productId].n : c.heard.trim(), amount: c.amount, unit: c.unit }));
   // "Maggi aur coffee": something we don't stock, named beside something we do, is still searched for.
   if (wants.length) for (const part of text.split(JOINED)) {
     const words = part.trim().split(/\s+/).filter(Boolean), name = words.length && words.length <= 2 && !read(part).length ? unsold(part) : "";
-    if (name && !FILLER.test(name)) { wants.push({ query: name, amount: null, unit: null }); said.push(name); }
+    const maker = part.trim().match(/^([a-z]+(?: [a-z]+)?) (?:wala|wali|brand(?: ka| ki)?|ka|ki)$/i)?.[1];
+    if (maker && wants.length) wants[wants.length - 1].extra = maker.toLowerCase();
+    else if (name && !FILLER.test(name)) { wants.push({ query: name, amount: null, unit: null }); said.push(name); }
   }
   return wants.length ? { lane: "search", wants: detailed(text, wants, said) } : { lane: "agent", why: "no item named" };
 }

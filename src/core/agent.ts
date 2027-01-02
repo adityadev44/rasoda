@@ -27,7 +27,7 @@ export type Tools = {
 };
 
 /** Two names for one thing, so that what she says finds what the shop calls it. */
-const SAME: Record<string, string> = { dahi: "curd", yogurt: "curd", yoghurt: "curd", chawal: "rice", dhaniya: "coriander", nimbu: "lemon", pyaaz: "onion", haldi: "turmeric" };
+const SAME: Record<string, string> = { aashirvaad: "aashirvad", dahi: "curd", yogurt: "curd", yoghurt: "curd", chawal: "rice", dhaniya: "coriander", nimbu: "lemon", pyaaz: "onion", haldi: "turmeric" };
 const words = (s: string) => s.toLowerCase().replace(/\b(wheat|chapathi|chapati)( \/ chapathi)? flour\b/g, "atta").replace(/\bgram flour\b/g, "besan").split(/[^a-z0-9]+/).filter(Boolean)
   .map((w) => { const one = w.replace(/oo/g, "u").replace(/(es|s)$/, ""); return SAME[one] ?? SAME[w] ?? one; });
 /** Words that describe the thing but don't name it. */
@@ -39,7 +39,7 @@ export function ranked(all: Product[], picked: Product | null, right: (p: Produc
   return shown.map((p) => ({ product: p, why: p === picked ? "picked" : p.stock <= 0 ? "out of stock" : right(p) ? "" : "not what was asked" }));
 }
 /** A different thing that only borrows the name: atta noodles are not atta, butter chicken masala is not butter. */
-const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|cube|vada|vadai|bara|chaat|raita|lassi|burfi|barfi|peda|ladoo|laddu|chilli|chillie|nutricrunch|makhana)(s|es)?\b/gi;
+const BORROWED = /\b(noodle|biscuit|cookie|sauce|pickle|chip|soup|masala|paratha|chicken|mutton|condensed|coconut|flavou?red|murukk?u|mixture|sev|cake|candy|peanut|paste|juice|oil|mix|tea|crumb|plant|cube|vada|vadai|bara|chaat|raita|lassi|burfi|barfi|peda|ladoo|laddu|chikki|flakes|jowar|juwar|bajra|ragi|makki|multigrain|chilli|chillie|nutricrunch|makhana)(s|es)?\b/gi;
 /** Makers whose name alone is how people ask, where the shop doesn't always say who made a thing. */
 const MAKERS = /^(maggi|kurkure|haldirams?|mtr)$/i;
 export function isThe(asked: string, product: string, brand = "") {

@@ -1,12 +1,12 @@
 /* The local Zepto screen's server side. It uses the sign-in saved on this computer, so it only answers this computer. */
-import { cook, ranked, right, type Plan } from "../core/agent";
+import { cook, isThe, ranked, right, type Plan } from "../core/agent";
 import { compare, subjects } from "../core/compare";
 import { bigOf } from "../core/catalogue";
 import { read as heardAs } from "../core/names";
 import { noDish } from "../core/recipe";
 import { MORE } from "../core/products";
 import { choose, products, route, type Product, type Want } from "../core/real";
-import { kitchenId, refuses, removals, takenBack, wantsUsual, type Held, occasion } from "../core/intent";
+import { asksToOrder, asksWhatIsThere, kitchenId, refuses, removals, rescale, takenBack, wantsUsual, type Held, occasion } from "../core/intent";
 import { parsePast, type Past } from "./past";
 import { hashed, searchSaved } from "./public";
 import { redis } from "./redis";
@@ -157,12 +157,30 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
   const nothing = (stopped: string): Plan => ({ items: [], atHome: [], paise: 0, steps: [], stopped });
   if (refuses(text)) {
     lane = "agent"; result = nothing("I only add what you name, and I can't order. Nothing was added.");
+  } else if (asksToOrder(text)) {
+    lane = "change"; result = nothing("I can't order. Tap Add to cart when the list looks right.");
+  } else if (asksWhatIsThere(text)) {
+    lane = "change"; result = nothing(cart.length ? `On your list: ${cart.map((l) => l.id).join(", ")}.` : "Your list is empty.");
+  } else if (rescale(text) && cart.some((l) => l.dish)) {
+    lane = "change";
+    const dish = cart.find((l) => l.dish)!.dish!, held = cart.filter((l) => l.dish === dish), n = rescale(text)!;
+    result = await cook(`${dish} for ${n}`, { search: (q) => search(q, store), needs: neededFor, listed });
+    // Only what is still on the list is sized again: nothing taken off comes back.
+    result.items = result.items.filter((i) => i.product && held.some((l) => isThe(l.id, i.name) || isThe(i.name, l.id))).map((i) => ({ ...i, id: held.find((l) => isThe(l.id, i.name) || isThe(i.name, l.id))!.id }));
+    result.atHome = [];
+    if (!result.items.length) result.stopped ??= "I couldn't size that again. Your list is unchanged.";
   } else if (wantsUsual(text)) {
     lane = "usual"; result = store === "zepto" ? await usual() : nothing("Add things to the cart once and they become your usual.");
   } else if (got.lane === "agent" && got.why === "a change to the cart") {
     lane = "change";
     const t2 = performance.now(), off = removals(text, cart);
     // "Cream hata do" needs no AI. Anything more is read by the AI too.
+    // "Make the atta 5 kg": an amount for something already on the list is code's to read, unit and all.
+    const sized = off.ids.length ? [] : heardAs(text).filter((c) => c.productId && c.amount && c.unit && cart.some((l) => ourId(l.id) === bigOf(c.productId!)));
+    if (sized.length) {
+      result = await list(sized.map((c) => ({ query: MORE[c.productId!].aliases[0], amount: c.amount, unit: c.unit })), store);
+      result.steps.unshift({ by: "Code rule", name: "Change the amount", ms: Math.round(performance.now() - t2), detail: `${sized.length} changed` });
+    } else {
     const read = off.all ? { changes: [], costPaise: 0 } : await firstOf(pick().understand, (p) => understand(p, text, cart.flatMap((l) => { const id = ourId(l.id); return id ? [{ productId: id, packs: 1 }] : []; }), "owner"));
     const back = new Set(takenBack(text));
     const gone = new Set([...back, ...(read?.changes ?? []).flatMap((c) => (c.action === "remove" && c.productId ? [bigOf(c.productId)] : []))]);
@@ -173,6 +191,7 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
       : await list(wants.map((c) => ({ query: MORE[c.productId!].aliases[0], amount: c.amount, unit: c.unit })), store);
     result.cost = read?.costPaise;
     result.steps.unshift({ by: off.all ? "Code rule" : "AI", name: off.all ? "Take it off the list" : "Read the correction", ms: Math.round(performance.now() - t2), detail: `${remove.length} taken off, ${wants.length} wanted` });
+    }
   } else if (got.lane === "agent" && noDish(text)) {
     result = nothing("Which dish? Nothing was added.");
   } else if (got.lane === "agent") {

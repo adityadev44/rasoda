@@ -15,9 +15,10 @@ const FILLER = new Set(("which kaunsa kaun sa kaunsi konsa best better compare s
 const word = (id: string) => (id === "dal" ? P[id].n.toLowerCase() : MORE[id].aliases[0]);
 /** Brand names the shop only knows in English letters. */
 const BRANDS: [RegExp, string][] = [[/अमूल/g, "amul"], [/मदर डेयरी/g, "mother dairy"], [/आशीर्वाद/g, "aashirvaad"], [/फ[ॉो]र्च्यून/g, "fortune"], [/टाटा/g, "tata"]];
+const ROMAN: [RegExp, string][] = [[/\bchawal\b/g, "rice"], [/\bdoodh\b/g, "milk"], [/\b(chini|cheeni)\b/g, "sugar"], [/\bnamak\b/g, "salt"], [/\b\d+(\.\d+)? ?(kilo|kg|grams?|gm|g|litres?|liters?|l|ml)?\b/g, " "]];
 /** What is being compared: one thing, or the two named either side of "vs". */
 export function subjects(text: string): string[] {
-  const sides = BRANDS.reduce((t, [r, brand]) => t.replace(r, brand), text.toLowerCase()).split(/\s+(?:vs\.?|versus|or|ya|या)\s+/).slice(0, 2).flatMap((part) => {
+  const sides = [...BRANDS, ...ROMAN].reduce((t, [r, brand]) => t.replace(r, brand), text.toLowerCase()).split(/\s+(?:vs\.?|versus|or|ya|या)\s+|(?<=compare .+)\s+(?:and|aur)\s+/).slice(0, 2).flatMap((part) => {
     const left = part.split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => w && !FILLER.has(w)).join(" ");
     const got = read(left)[0], id = got?.productId;
     // Hindi script is turned into the store's own word for the thing, when it has one.

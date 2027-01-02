@@ -64,8 +64,8 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
     // One list until it has gone into the cart: a new note or dish adds to it.
     const before = sent.current ? [] : now.current;
     if (sent.current) { sent.current = false; setCook(""); setTape(undefined); setTitle("Your cart"); }
-    setCart(merge(before, lines, got.remove));
-    if (got.dish && !before.length) setTitle(got.people ? `${cap(got.dish)} for ${got.people}` : cap(got.dish));
+    setCart(merge(before, got.people ? lines.map((l) => ({ ...l, people: got.people })) : lines, got.remove));
+    if (got.dish && (!before.length || got.lane === "change")) setTitle(got.people ? `${cap(got.dish)} for ${got.people}` : cap(got.dish));
     if (got.lane === "usual" && !before.length) setTitle("Your usual");
     if (fromCook) { setCook(fromCook); setTape(voice); }
     if (got.dish || fromCook) setVersus(null);
@@ -74,7 +74,7 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
   const run = async (said: string) => {
     if (!said.trim()) return;
     setState("working"); setMsg(""); setHeard(said); setComing([]); setQuick(null);
-    try { take(await ask(shop, said, now.current.map((l) => ({ id: l.id, hindi: l.hindi })), { listed: setComing, quick: setQuick })); }
+    try { take(await ask(shop, said, now.current.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people })), { listed: setComing, quick: setQuick })); }
     catch (e) { setMsg(`${e instanceof Error ? e.message : "That didn't work"}.`); }
     setComing([]); setState("idle");
   };
