@@ -28,10 +28,10 @@ export function traces(): Trace[] { try { return JSON.parse(localStorage.getItem
 function trace(t: Trace) { try { localStorage.setItem("rasoda-trace", JSON.stringify([t, ...traces()].slice(0, 40))); } catch {} }
 export type Quick = { phrase: string; products: Product[] };
 /** A request in words. The shop's own results and the ingredient names arrive before the finished list. */
-export async function ask(shop: Shop, text: string, cart: { id: string; hindi?: string; dish?: string; people?: number }[] = [], on: { listed?: (names: string[]) => void; quick?: (q: Quick) => void } = {}): Promise<Got> {
+export async function ask(shop: Shop, text: string, cart: { id: string; hindi?: string; dish?: string; people?: number }[] = [], on: { listed?: (names: string[]) => void; quick?: (q: Quick) => void } = {}, home = false): Promise<Got> {
   const t = performance.now(), done = (lane: string, outcome: string, steps: Trace["steps"] = []) => trace({ at: Date.now(), lane, ms: Math.round(performance.now() - t), outcome, steps });
   try {
-    const res = await fetch(shop.api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, cart }) });
+    const res = await fetch(shop.api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, cart, ...(home && { home }) }) });
     if (!res.ok || !res.body) throw new Error(res.status === 429 ? "Too many requests from here. Try again in ten minutes" : "This app's server didn't answer");
     const reader = res.body.getReader(), text8 = new TextDecoder();
     let first = 0;

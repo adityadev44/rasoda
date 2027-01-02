@@ -2,6 +2,7 @@
    count or a platform's reply. Code searches, keeps the platform's order, does the sums and says what it did. */
 import { z } from "zod";
 import { P } from "./catalogue";
+import type { Ask } from "./help";
 import { occasion } from "./intent";
 import { headcount, read } from "./names";
 import { choose, type Product, size } from "./real";
@@ -19,13 +20,17 @@ export type Step = { name: string; ms: number; detail: string; by?: "AI" | "Shop
 /** What the shop itself returned for one line, in its order. Shown so the handoff can be seen, and to swap. */
 export type Ranked = { product: Product; why: "picked" | "not what was asked" | "out of stock" | "" };
 export type Item = { id: string; name: string; dish: string; product: Product | null; packs: number; note: string; /** For the cook's screen. */ hindi?: string; shop?: Ranked[] };
-export type Plan = { items: Item[]; atHome: string[]; steps: Step[]; paise: number; dish?: string; people?: number; stopped?: string; compare?: string[]; /** Limits that changed the answer. */ rules?: string[]; /** AI cost, in paise. */ cost?: number };
+export type Plan = { items: Item[]; atHome: string[]; steps: Step[]; paise: number; dish?: string; people?: number; stopped?: string; compare?: string[]; /** Limits that changed the answer. */ rules?: string[]; /** AI cost, in paise. */ cost?: number; /** One short question, with answers to tap. */ ask?: Ask };
 export type Tools = {
   needs: (text: string) => Promise<(Needs & { costPaise?: number }) | null>;
   /** One search for all the items at once: a list of results for each query, in the platform's order. */
   search: (queries: string[]) => Promise<Product[][]>;
   /** Told what will be shopped for as soon as it is known, before the search. */
   listed?: (names: string[]) => void;
+  /** What this household buys. It comes first, and the rest keeps the shop's order. */
+  prefer?: (asked: string, product: Product) => boolean;
+  /** How many this household is, when nobody says. */
+  people?: number;
 };
 
 /** Two names for one thing, so that what she says finds what the shop calls it. */
@@ -106,7 +111,7 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   if (!needs) return { ...plan, stopped: "I couldn't work out the dish just now. Nothing was added." };
   // An occasion is not a recipe: one pack of each, and tea or sugar are part of the shopping.
   const party = occasion(text);
-  const people = Math.min(LIMITS.people, Math.max(1, Math.round(headcount(text) ?? needs.people ?? 4)));
+  const people = Math.min(LIMITS.people, Math.max(1, Math.round(headcount(text) ?? tools.people ?? needs.people ?? 4)));
   const list = checked(needs, text), buy = list.filter((i) => party || !i.staple);
   // What she named herself is on the list, whether or not the AI repeated it.
   if (party) for (const c of read(text)) {
@@ -123,6 +128,7 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   if (plan.atHome.length) rules.push(`Left out what a kitchen usually has: ${plan.atHome.join(", ")}`);
   const dropped = needs.items.filter((i) => MEAT.test(i.name) && !list.some((l) => l.name === i.name.toLowerCase().trim())).map((i) => i.name);
   if (dropped.length) rules.push(`Took out meat or egg nobody named: ${dropped.join(", ")}`);
+  if (tools.people && !party && !headcount(text)) rules.push(`Sized for the household of ${tools.people}`);
   const capped = party ? [] : buy.filter((i) => needs.items.some((n) => n.name.toLowerCase().trim() === i.name && n.amount > i.amount)).map((i) => i.name);
   if (capped.length) rules.push(`Held to a plate's worth: ${capped.join(", ")}`);
 
@@ -141,10 +147,11 @@ export async function cook(text: string, tools: Tools, now: () => number = () =>
   await step("Code rule", "Choose packs and do the sums", async () => {
     buy.forEach((i, at) => {
       const all = found[at] ?? [], kept = right(asked[at], all, true), fits = (p: Product) => kept.includes(p);
-      const line = kept.length ? choose({ query: asked[at], amount: party ? null : +(i.amount * people).toFixed(1), unit: party ? null : i.unit }, kept) : null;
+      const mine = kept.find((p) => p.stock > 0 && tools.prefer?.(asked[at], p));
+      const line = kept.length ? choose({ query: asked[at], amount: party ? null : +(i.amount * people).toFixed(1), unit: party ? null : i.unit }, mine ? [mine, ...kept.filter((p) => p !== mine)] : kept) : null;
       // Say how many of the shop's own results were passed over, wrong ones included.
       const passed = line?.product ? all.indexOf(line.product) : 0;
-      const note = !line ? "no match in the shop's results" : !line.product || line.note === "check the pack size" ? line.note : passed ? `skipped ${passed} above it` : (size(line.product.pack, "g")?.n ?? 0) >= 1000 && !party && i.unit !== "g" ? "a big pack: check it" : "";
+      const note = !line ? "no match in the shop's results" : mine && line.product === mine ? "your usual brand" : !line.product || line.note === "check the pack size" ? line.note : passed ? `skipped ${passed} above it` : (size(line.product.pack, "g")?.n ?? 0) >= 1000 && !party && i.unit !== "g" ? "a big pack: check it" : "";
       plan.items.push({ id: i.name, name: i.name, hindi: i.hindi, dish: plan.dish!, product: line?.product ?? null, packs: line?.packs ?? 0, note, shop: ranked(all, line?.product ?? null, fits) });
     });
     plan.paise = plan.items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0);

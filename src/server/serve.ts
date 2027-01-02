@@ -9,7 +9,7 @@ import { warm } from "./redis";
 import { why } from "./trace";
 
 const Body = z.union([
-  z.object({ text: z.string().min(1).max(300), cart: z.array(z.object({ id: z.string().max(120), hindi: z.string().max(30).optional(), dish: z.string().max(80).optional(), people: z.number().int().min(1).max(100).optional() })).max(30).optional() }),
+  z.object({ text: z.string().min(1).max(300), cart: z.array(z.object({ id: z.string().max(120), hindi: z.string().max(30).optional(), dish: z.string().max(80).optional(), people: z.number().int().min(1).max(100).optional() })).max(30).optional(), home: z.boolean().optional() }),
   z.object({ add: z.array(z.object({ variantId: z.string().max(80), packs: z.number().int().min(1).max(10) })).min(1).max(30) }),
 ]);
 const FILLER = /\b(banana|banani|banane|banaani|hai|hain|for|ke|liye|log|people|person|\d+|one|two|three|four|five|six|seven|eight|nine|ten|chhe|chaar|do|teen|paanch|make|making|cook|i|want|to|tonight|aaj|please)\b|बनानी|बनाना|है|के|लिए|लोग/gi;
@@ -33,7 +33,7 @@ export async function serve(req: Request, store: Store) {
         const first = route(body.text), phrase = phraseFor(body.text);
         // The shop's search never waits for the AI. A failure here changes nothing else.
         const early = first.lane === "agent" && first.why === "a dish" && DISH.test(body.text.trim()) && !rescale(body.text) && phrase.length > 2 ? quick(phrase, store).then((products) => { if (open && products.length) send({ quick: { phrase, products } }); }).catch(() => {}) : null;
-        const got = await shop(body.text, body.cart, (listed) => send({ listed }), store);
+        const got = await shop(body.text, body.cart, (listed) => send({ listed }), store, body.home);
         await early;
         send({ got });
       } catch (e) {

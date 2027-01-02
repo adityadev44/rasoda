@@ -5,8 +5,8 @@ await import("./load.mjs");
 const url = process.argv[2];
 // Through the same request checking as the deployed app: what the API drops, the app never sees.
 const { serve } = url ? {} : await import("../src/server/serve.ts");
-async function ask(text, cart) {
-  const req = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, cart }) };
+async function ask(text, cart, home) {
+  const req = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, cart, home }) };
   const res = url ? await fetch(url, req) : await serve(new Request("http://localhost/api/shop", req), "public");
   if (!res.ok) throw new Error(`http ${res.status}`);
   const out = {};
@@ -52,6 +52,14 @@ const FLOWS = [
   [["who is the best cricketer", { says: /nothing by that name/i }]],
   [["compare Amul and Mother Dairy paneer", { says: /nothing by that name\.$/i }]],
   [["show me paneer options", { has: [/paneer/i] }]],
+  [["suggest a high-protein breakfast", { says: /which one for a high-protein breakfast/i }],
+    ["I want to make moong dal chilla for 4 people", { has: [/moong/i] }]],
+  [["ingredients for dinner for six people", { says: /which one for dinner/i }]],
+  // The made-up household: its brands, its size, its usual.
+  [["paneer butter masala", { home: true, has: [/nanak paneer/i], people: 5 }],
+    ["make it spicier", { home: true, has: [/chilli powder/i] }],
+    ["make it less spicy", { home: true, removes: /chilli/i }]],
+  [["my usual", { home: true, has: [/aashirva/i, /amul.*ghee/i, /nanak paneer/i] }]],
 ];
 
 const grams = (i) => { const m = i.product.pack.toLowerCase().match(/([\d.]+)\s*(kg|lbs?|gm|g)\b/); return m ? i.packs * Number(m[1]) * (m[2] === "kg" ? 1000 : m[2].startsWith("lb") ? 454 : 1) : 0; };
@@ -61,7 +69,7 @@ for (const flow of FLOWS) {
   for (const [say, want] of flow) {
     const t = performance.now(), faults = [];
     let got;
-    try { got = await ask(say, cart); } catch (e) { faults.push(e.message); }
+    try { got = await ask(say, cart, want.home); } catch (e) { faults.push(e.message); }
     const picked = (got?.items ?? []).filter((i) => i.product), names = picked.map((i) => i.product.name);
     if (got) {
       for (const re of want.has ?? []) if (!names.some((n) => re.test(n))) faults.push(`no ${re.source}`);
@@ -69,6 +77,7 @@ for (const flow of FLOWS) {
       if (want.items && got.items.length !== want.items) faults.push(`${got.items.length} lines, not ${want.items}`);
       if (want.removes && !got.remove.some((id) => want.removes.test(id))) faults.push("nothing taken off");
       if (want.says && !want.says.test(got.stopped ?? "")) faults.push(`said "${got.stopped ?? ""}"`);
+      if (want.people && got.people !== want.people) faults.push(`for ${got.people}, not ${want.people}`);
       if (want.grams && !picked.some((i) => grams(i) >= want.grams)) faults.push("not enough weight");
       cart = cart.filter((c) => !got.remove.includes(c.id) && !picked.some((i) => i.id === c.id));
       cart.push(...picked.map((i) => ({ id: i.id, hindi: i.hindi, dish: i.dish || undefined, people: got.people })));

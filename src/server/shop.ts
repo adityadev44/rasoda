@@ -2,7 +2,8 @@
 import { cook, isThe, ranked, right, type Plan } from "../core/agent";
 import { compare, subjects } from "../core/compare";
 import { bigOf } from "../core/catalogue";
-import { read as heardAs } from "../core/names";
+import { bought as household, followUp, HOT, HOUSEHOLD, ideas, spice } from "../core/help";
+import { headcount, read as heardAs } from "../core/names";
 import { noDish } from "../core/recipe";
 import { MORE } from "../core/products";
 import { choose, products, route, type Product, type Want } from "../core/real";
@@ -90,7 +91,7 @@ async function past(): Promise<Past[]> {
 const SHOP_SAYS: Record<string, string> = { Curd: "dahi", "Wheat flour": "atta" };
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-async function list(wants: Want[], store: Store): Promise<Plan> {
+async function list(wants: Want[], store: Store, home = false): Promise<Plan> {
   // What the shop calls it, where our own list's name finds other things.
   const plainly = (w: Want) => SHOP_SAYS[w.query] ?? w.query, asked = wants.map((w) => (w.extra ? `${w.extra} ${plainly(w)}` : plainly(w)));
   const unasked = new Set<string>();
@@ -99,10 +100,10 @@ async function list(wants: Want[], store: Store): Promise<Plan> {
   const without = wants.flatMap((w, i) => (w.extra && !right(asked[i], found[i]).some((p) => p.stock > 0) ? [i] : []));
   if (without.length) { const again = await search(without.map((i) => plainly(wants[i])), store, unasked).catch(() => without.map(() => [])); without.forEach((i, k) => { found[i] = again[k]; asked[i] = plainly(wants[i]); }); }
   const items = wants.map((w, i) => {
-    const kept = right(asked[i], found[i]), usual = kept.find((p) => p.stock > 0 && before.some((b) => same(b.name, p.name)));
+    const kept = right(asked[i], found[i]), usual = kept.find((p) => p.stock > 0 && (home ? household(asked[i], p) : before.some((b) => same(b.name, p.name))));
     // What this home bought before comes first, and the row says so. Otherwise Zepto's order stands.
     const l = choose(w, usual ? [usual, ...kept.filter((p) => p !== usual)] : kept);
-    return { id: w.query, name: w.query, dish: "", product: l.product, packs: l.packs, note: usual && l.product === usual ? "you've bought this before" : !kept.length ? (unasked.has(asked[i].toLowerCase()) ? "not searched" : "no match in the shop's results") : without.includes(i) ? `no ${w.extra} one found: this is another` : l.note, shop: ranked(found[i], l.product, (p) => kept.includes(p)) };
+    return { id: w.query, name: w.query, dish: "", product: l.product, packs: l.packs, note: usual && l.product === usual ? (home ? "your usual brand" : "you've bought this before") : !kept.length ? (unasked.has(asked[i].toLowerCase()) ? "not searched" : "no match in the shop's results") : without.includes(i) ? `no ${w.extra} one found: this is another` : l.note, shop: ranked(found[i], l.product, (p) => kept.includes(p)) };
   });
   return { items, atHome: [], paise: items.reduce((s, x) => s + x.packs * (x.product?.paise ?? 0), 0), steps: [{ by: "Shop search" as const, name: "Search for each item, side by side", ms: Math.round(performance.now() - t), detail: `${items.length} items` }] };
 }
@@ -151,26 +152,40 @@ async function neededFor(said: string) {
   return got;
 }
 
-export async function shop(text: string, cart: Held[] = [], listed?: (names: string[]) => void, store: Store = "zepto"): Promise<Plan & { lane: Lane; remove: string[] }> {
+export async function shop(text: string, cart: Held[] = [], listed?: (names: string[]) => void, store: Store = "zepto", atHome = false): Promise<Plan & { lane: Lane; remove: string[] }> {
   const t = performance.now(), got = route(text), routed = { by: "Code rule" as const, name: "Decide which way to go", ms: Math.round(performance.now() - t), detail: got.lane === "search" ? "plain items, no AI" : got.why };
   let result: Plan, lane: Lane = got.lane, remove: string[] = [];
   const nothing = (stopped: string): Plan => ({ items: [], atHome: [], paise: 0, steps: [], stopped });
+  // The made-up household is for the public shop only: Zepto has the account's own past orders.
+  const home = atHome && store === "public";
+  const dishes = { search: (q: string[]) => search(q, store), needs: neededFor, listed, ...(home && { prefer: household, people: HOUSEHOLD.people }) };
+  const heat = spice(text), which = ideas(text, headcount(text) ?? (home ? HOUSEHOLD.people : null));
   if (refuses(text)) {
     lane = "agent"; result = nothing("I only add what you name, and I can't order. Nothing was added.");
   } else if (asksToOrder(text)) {
     lane = "change"; result = nothing("I can't order. Tap Add to cart when the list looks right.");
   } else if (asksWhatIsThere(text)) {
     lane = "change"; result = nothing(cart.length ? `On your list: ${cart.map((l) => l.id).join(", ")}.` : "Your list is empty.");
+  } else if (heat && cart.some((l) => l.dish)) {
+    lane = "change";
+    const hot = cart.filter((l) => HOT.test(l.id)).map((l) => l.id);
+    if (heat === "mild") {
+      remove = hot;
+      result = hot.length ? { items: [], atHome: [], paise: 0, steps: [], stopped: undefined, rules: [`Took off ${hot.join(", ")}`] } : nothing("Nothing hot is on your list. Use less of the chilli you have at home.");
+    } else if (cart.some((l) => /(chilli|mirch) powder/i.test(l.id))) result = nothing("Red chilli powder is already on your list.");
+    else result = await list([{ query: "red chilli powder", amount: null, unit: null }], store, home);
+  } else if (which) {
+    lane = "agent"; result = { ...nothing(which.question), ask: which };
   } else if (rescale(text) && cart.some((l) => l.dish)) {
     lane = "change";
     const dish = cart.find((l) => l.dish)!.dish!, held = cart.filter((l) => l.dish === dish), n = rescale(text)!;
-    result = await cook(`${dish} for ${n}`, { search: (q) => search(q, store), needs: neededFor, listed });
+    result = await cook(`${dish} for ${n}`, dishes);
     // Only what is still on the list is sized again: nothing taken off comes back.
     result.items = result.items.filter((i) => i.product && held.some((l) => isThe(l.id, i.name) || isThe(i.name, l.id))).map((i) => ({ ...i, id: held.find((l) => isThe(l.id, i.name) || isThe(i.name, l.id))!.id }));
     result.atHome = [];
     if (!result.items.length) result.stopped ??= "I couldn't size that again. Your list is unchanged.";
   } else if (wantsUsual(text)) {
-    lane = "usual"; result = store === "zepto" ? await usual() : nothing("Add things to the cart once and they become your usual.");
+    lane = "usual"; result = store === "zepto" ? await usual() : home ? await list(HOUSEHOLD.usual.map((query) => ({ query, amount: null, unit: null })), store, home) : nothing("Add things to the cart once and they become your usual.");
   } else if (got.lane === "agent" && got.why === "a change to the cart") {
     lane = "change";
     const t2 = performance.now(), off = removals(text, cart);
@@ -178,7 +193,7 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
     // "Make the atta 5 kg": an amount for something already on the list is code's to read, unit and all.
     const sized = off.ids.length ? [] : heardAs(text).filter((c) => c.productId && c.amount && c.unit && cart.some((l) => ourId(l.id) === bigOf(c.productId!)));
     if (sized.length) {
-      result = await list(sized.map((c) => ({ query: MORE[c.productId!].aliases[0], amount: c.amount, unit: c.unit })), store);
+      result = await list(sized.map((c) => ({ query: MORE[c.productId!].aliases[0], amount: c.amount, unit: c.unit })), store, home);
       result.steps.unshift({ by: "Code rule", name: "Change the amount", ms: Math.round(performance.now() - t2), detail: `${sized.length} changed` });
     } else {
     const read = off.all ? { changes: [], costPaise: 0 } : await firstOf(pick().understand, (p) => understand(p, text, cart.flatMap((l) => { const id = ourId(l.id); return id ? [{ productId: id, packs: 1 }] : []; }), "owner"));
@@ -188,7 +203,7 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
     const wants = (read?.changes ?? []).filter((c) => c.action !== "remove" && c.productId && !back.has(bigOf(c.productId)));
     result = !read ? nothing("I couldn't work that out just now. Nothing was added.")
       : !wants.length ? (remove.length ? { items: [], atHome: [], paise: 0, steps: [] } : nothing("That isn't on your list. Nothing was changed."))
-      : await list(wants.map((c) => ({ query: MORE[c.productId!].aliases[0], amount: c.amount, unit: c.unit })), store);
+      : await list(wants.map((c) => ({ query: MORE[c.productId!].aliases[0], amount: c.amount, unit: c.unit })), store, home);
     result.cost = read?.costPaise;
     result.steps.unshift({ by: off.all ? "Code rule" : "AI", name: off.all ? "Take it off the list" : "Read the correction", ms: Math.round(performance.now() - t2), detail: `${remove.length} taken off, ${wants.length} wanted` });
     }
@@ -196,7 +211,7 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
     result = nothing("Which dish? Nothing was added.");
   } else if (got.lane === "agent") {
     const unasked = new Set<string>();
-    result = await cook(text, { search: (q) => search(q, store, unasked), needs: neededFor, listed });
+    result = await cook(text, { ...dishes, search: (q) => search(q, store, unasked) });
     for (const item of result.items) if (!item.product && unasked.has(item.name)) item.note = "not searched";
   } else if (got.lane === "compare") {
     const asked = subjects(text), t2 = performance.now();
@@ -207,7 +222,8 @@ export async function shop(text: string, cart: Held[] = [], listed?: (names: str
         items: rows.map((r) => ({ id: r.product.variantId, name: r.asked, dish: "", product: r.product, packs: 1, note: r.note, shop: ranked(found[asked.indexOf(r.asked)] ?? [], r.product, () => true) })),
         steps: [{ by: "Shop search", name: "Search for each one", ms: Math.round(performance.now() - t2), detail: `${rows.length} to compare, prices worked out by code` }] };
     }
-  } else result = await list(got.wants, store);
+  } else result = await list(got.wants, store, home);
+  result.ask ??= followUp(text, result, home || !!headcount(text) || !!rescale(text));
   for (const item of result.items) for (const p of [item.product, ...(item.shop ?? []).map((r) => r.product)]) if (p && store === "zepto") seen.set(p.variantId, p);
   while (seen.size > 2000) seen.delete(seen.keys().next().value!);
   return { ...result, steps: [routed, ...result.steps], lane, remove };

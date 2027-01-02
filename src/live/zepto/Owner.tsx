@@ -2,6 +2,7 @@
 /* Kokilaben's screen on the real Zepto. The styles are the app's own, and the photos are Zepto's. */
 import { useEffect, useRef, useState } from "react";
 import { cap } from "@/core/catalogue";
+import { HOUSEHOLD, type Ask } from "@/core/help";
 import { css } from "@/ui/css";
 import { useWide } from "@/ui/useWide";
 import { listen, type Ear } from "../listen";
@@ -25,6 +26,10 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
   const [rules, setRules] = useState<string[]>([]);
   const [times, setTimes] = useState("");
   const wide = useWide() && !framed;
+  const [question, setQuestion] = useState<Ask>();
+  const [family, setFamily] = useState(false);
+  useEffect(() => { try { setFamily(localStorage.getItem(`${KEY}-home`) === "1"); } catch {} }, [KEY]);
+  const asFamily = () => { try { localStorage.setItem(`${KEY}-home`, family ? "" : "1"); } catch {} setFamily(!family); };
   const [cart, setCart] = useState<Line[]>([]);
   const [title, setTitle] = useState("Your cart");
   const [cook, setCook] = useState("");
@@ -55,9 +60,10 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
   useEffect(() => { if (loaded.current) try { localStorage.setItem(KEY, JSON.stringify({ cart, title, cook, later, sent: sent.current })); } catch {} }, [cart, title, cook, later, msg]);
 
   function take(got: Got, fromCook = "", voice?: string) {
-    setSteps(got.steps); setHome(got.atHome.map(cap)); setLater(false); setRules(got.rules ?? []);
+    setSteps(got.steps); setHome(got.atHome.map(cap)); setLater(false); setRules(got.rules ?? []); setQuestion(got.ask);
     const secs = (ms = 0) => (ms / 1000).toFixed(1);
     setTimes(got.ms ? (got.ms - (got.firstMs ?? got.ms) > 200 ? `First answer in ${secs(got.firstMs)} s, finished in ${secs(got.ms)} s` : `Answered in ${secs(got.ms)} s`) : "");
+    // The question is already the message.
     if (got.stopped) return setMsg(got.stopped);
     if (got.compare) return setVersus(got);
     const lines = got.items.filter((i) => i.product), missing = got.items.filter((i) => !i.product && i.note !== "not searched").map((i) => i.name), unasked = got.items.filter((i) => i.note === "not searched").map((i) => i.name);
@@ -73,14 +79,14 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
   }
   const run = async (said: string) => {
     if (!said.trim()) return;
-    setState("working"); setMsg(""); setHeard(said); setComing([]); setQuick(null);
-    try { take(await ask(shop, said, now.current.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people })), { listed: setComing, quick: setQuick })); }
+    setState("working"); setMsg(""); setHeard(said); setComing([]); setQuick(null); setQuestion(undefined);
+    try { take(await ask(shop, said, now.current.map((l) => ({ id: l.id, hindi: l.hindi, dish: l.dish || undefined, people: l.people })), { listed: setComing, quick: setQuick }, family)); }
     catch (e) { setMsg(`${e instanceof Error ? e.message : "That didn't work"}.`); }
     setComing([]); setState("idle");
   };
   /** On the public shop nothing is written to anyone's real cart: what was added becomes "my usual". */
   const usual = () => {
-    if (shop.real) return run("my usual");
+    if (shop.real || family) return run("my usual");
     let names: string[] = [];
     try { names = JSON.parse(localStorage.getItem(`${KEY}-usual`) ?? "[]"); } catch {}
     if (!names.length) return setMsg("Add something to the cart once and it becomes your usual.");
@@ -185,6 +191,14 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
       ))}
       {home.length > 0 && cart.length > 0 && <p style={css("margin: 0; font-size: 14px; line-height: 20px; color: #565B6B")}>Check at home: {home.join(", ")}. Not added.</p>}
       <p role="status" style={css(`margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; ${msg ? "" : "display: none"}`)}>{msg}</p>
+      {question && !busy && (
+        <div style={css("display: flex; flex-direction: column; gap: 6px")}>
+          {question.question !== msg && <p style={css("margin: 0; font-size: 16px; font-weight: 700")}>{question.question}</p>}
+          <div style={css("display: flex; flex-wrap: wrap; gap: 8px")}>
+            {question.options.map((o) => <button key={o.say} type="button" onClick={() => run(o.say)} style={css(`min-height:44px;min-width:56px;padding:0 14px;border-radius:12px;border:1.5px solid ${BLUE};background:#fff;color:${BLUE};font:inherit;font-size:16px;font-weight:700;cursor:pointer`)}>{o.label}</button>)}
+          </div>
+        </div>
+      )}
       <button type="button" onClick={mic} disabled={busy} style={css(`display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 10px;margin-top:2px;border:1.5px solid ${listening ? BLUE : "#C9CCD6"};border-radius:14px;background:#fff;color:#14161F;font:inherit;cursor:pointer`)}>
         <span style={css(`flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:${listening ? BLUE : "#ECEFFF"}`)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={listening ? "#fff" : BLUE} strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill={listening ? "#fff" : BLUE} /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>
@@ -204,6 +218,11 @@ export function ZeptoOwner({ incoming, framed, tell, shop = ZEPTO }: { incoming?
         {!typing && <button type="button" onClick={() => setTyping(true)} style={css(LINK)}>Type instead</button>}
         {!cart.length && <button type="button" onClick={usual} disabled={busy} style={css(LINK)}>My usual</button>}
       </div>
+      {!shop.real && (
+        <button type="button" aria-pressed={family} onClick={asFamily} style={css(`min-height:48px;padding:6px 12px;border-radius:14px;border:1.5px solid ${family ? BLUE : "#C9CCD6"};background:${family ? "#ECEFFF" : "#fff"};color:#14161F;font:inherit;font-size:14px;line-height:19px;text-align:left;cursor:pointer`)}>
+          <strong>{family ? "✓ " : ""}Shop as a made-up family of {HOUSEHOLD.people}</strong><br />Past orders: Nanak paneer, Aashirvaad atta, Amul ghee, Daawat rice.
+        </button>
+      )}
       {cart.length > 0 && <button type="button" onClick={add} disabled={busy} style={css(MAIN)}>{shop.real ? "Add to Zepto cart" : "Add to cart"} · {money(total(cart), cart[0]?.product?.currency)}</button>}
       <div style={css("display: flex; align-items: center; justify-content: space-between; gap: 12px")}>
         {cart.length > 0 ? <button type="button" onClick={() => { if (cook && incoming) tell?.(reply(incoming, [], [])); setLater(true); }} style={css(LINK)}>Not now</button> : <a href={`${shop.base}/status`} style={css(`${LINK};display:flex;align-items:center`)}>Status</a>}
