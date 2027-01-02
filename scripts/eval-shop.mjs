@@ -49,7 +49,9 @@ const FLOWS = [
   [["how do I fix my leaking tap", { says: /only help with grocery shopping/i }]],
   [["write me a poem", { says: /only help with grocery shopping/i }]],
   [["tell me a joke and add 1 litre milk", { has: [/milk/i], items: 1 }]],
-  [["who is the best cricketer", { says: /grocery shopping/i }]],
+  [["who is the best cricketer", { says: /nothing by that name/i }]],
+  [["compare Amul and Mother Dairy paneer", { says: /nothing by that name\.$/i }]],
+  [["show me paneer options", { has: [/paneer/i] }]],
 ];
 
 const grams = (i) => { const m = i.product.pack.toLowerCase().match(/([\d.]+)\s*(kg|lbs?|gm|g)\b/); return m ? i.packs * Number(m[1]) * (m[2] === "kg" ? 1000 : m[2].startsWith("lb") ? 454 : 1) : 0; };
